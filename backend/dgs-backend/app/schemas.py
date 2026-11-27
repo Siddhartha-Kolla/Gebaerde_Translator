@@ -1,0 +1,47 @@
+"""Pydantic-Modelle für Request und Response (= der Vertrag mit Frontend/Avatar-Team)."""
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class GlossenTyp(str, Enum):
+    gebaerde = "gebaerde"              # normale Gebärde, z. B. HAUS
+    fingeralphabet = "fingeralphabet"  # Name/unbekanntes Wort, z. B. A-N-N-A
+    zahl = "zahl"                      # Zahlgebärde, z. B. 3
+    index = "index"                    # Zeigegebärde / Pronomen, z. B. IX-ich
+    klassifikator = "klassifikator"    # Klassifikator-/Verlaufsgebärde
+
+
+class Satztyp(str, Enum):
+    aussage = "aussage"
+    ja_nein_frage = "ja_nein_frage"
+    w_frage = "w_frage"
+    aufforderung = "aufforderung"
+
+
+class Glosse(BaseModel):
+    glosse: str = Field(..., description="Glosse in Großbuchstaben", examples=["MORGEN"])
+    typ: GlossenTyp = GlossenTyp.gebaerde
+
+
+class Satz(BaseModel):
+    original: str = Field(..., description="Der deutsche Ausgangssatz")
+    glossen: list[Glosse]
+    satztyp: Satztyp = Satztyp.aussage
+    mimik: str | None = Field(None, description="Nicht-manuelle Signale, z. B. 'Augenbrauen hoch'")
+
+    @property
+    def glossen_text(self) -> str:
+        return " ".join(g.glosse for g in self.glossen)
+
+
+class UebersetzungRequest(BaseModel):
+    text: str = Field(..., min_length=1, examples=["Morgen gehe ich mit meiner Schwester ins Kino."])
+
+
+class UebersetzungResponse(BaseModel):
+    original: str
+    saetze: list[Satz]
+    glossen_text: str = Field(..., description="Alle Glossen als ein String, Sätze mit ' | ' getrennt")
+    hinweise: list[str] = Field(default_factory=list, description="Anmerkungen der KI, z. B. Unsicherheiten")
+    modell: str
