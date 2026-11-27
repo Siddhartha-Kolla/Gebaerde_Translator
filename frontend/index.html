@@ -261,7 +261,6 @@
 <body>
   <div class="container">
     <header>
-      <div class="badge">LLM Sign-Visualisierung</div>
       <h1>Text zu <span>Gebärdensprache</span></h1>
       <p>Gib einen Satz ein – das LLM zerlegt ihn in Gebärden-Glosses und zeigt passende Bildkarten.</p>
     </header>
@@ -269,7 +268,6 @@
     <section class="input-panel">
       <label class="input-label" for="textInput">
         <span>Nachricht eingeben</span>
-        <span>Ausgabe auch in Browser-Konsole (F12)</span>
       </label>
       <form id="translateForm" class="input-row">
         <input
@@ -281,10 +279,6 @@
         />
         <button type="submit" id="translateBtn">Translater</button>
       </form>
-      <div class="status-bar">
-        <span class="dot"></span>
-        <span id="statusText">Bereit – wartet auf Texteingabe</span>
-      </div>
     </section>
 
     <section class="output-panel">
