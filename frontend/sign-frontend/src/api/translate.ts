@@ -76,27 +76,44 @@ export async function translateText(
   );
   const notes = [...dgs.hinweise];
 
-  onStep?.('videos');
-  try {
-    await attachVideos(signs, signal);
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    notes.push('Die Gebärdenvideos konnten nicht geladen werden. Es werden nur die Glossen angezeigt.');
+  // The video server is optional. Without an address only the glosses are shown.
+  if (VIDEO_URL) {
+    onStep?.('videos');
+    try {
+      await attachVideos(signs, VIDEO_URL, signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      notes.push('Die Gebärdenvideos konnten nicht geladen werden. Es werden nur die Glossen angezeigt.');
+    }
   }
 
   return buildResult(text, sentences, signs, notes);
 }
 
-/** Look up a clip for every gloss that can have one and attach it. */
-async function attachVideos(signs: SignItem[], signal?: AbortSignal) {
-  if (!VIDEO_URL) throw new ApiError('Kein Video-Server eingestellt.');
+/**
+ * Send a recording to the backend and get the recognised German text back.
+ * The text is not translated yet, so the user can correct it first.
+ */
+export async function transcribeAudio(fileUri: string, signal?: AbortSignal): Promise<string> {
+  if (!DGS_URL) {
+    throw new ApiError('Spracheingabe braucht den DGS-Server. Trage EXPO_PUBLIC_DGS_API_URL in .env.local ein.');
+  }
+  const form = new FormData();
+  // React Native uploads files described by uri, name and type.
+  form.append('audio', { uri: fileUri, name: 'aufnahme.m4a', type: 'audio/mp4' } as unknown as Blob);
 
+  const data = await post<{ text: string }>(`${DGS_URL}/api/v1/transkribieren`, form, {}, { signal, timeoutMs: 60_000 });
+  return data.text.trim();
+}
+
+/** Look up a clip for every gloss that can have one and attach it. */
+async function attachVideos(signs: SignItem[], baseUrl: string, signal?: AbortSignal) {
   const queryOf = signs.map((s) => videoQuery(s));
   const words = [...new Set(queryOf.filter((q): q is string => !!q))];
   if (words.length === 0) return;
 
   const response = await postJson<VideoResponse>(
-    `${VIDEO_URL}/api/glossary-videos`,
+    `${baseUrl}/api/glossary-videos`,
     { glossary_text: words.join(' ') },
     { signal, timeoutMs: 90_000 },
   );
@@ -154,9 +171,18 @@ function buildResult(
 
 /* ---------------------------------------------------------------- */
 
-async function postJson<T>(
+function postJson<T>(
   url: string,
   body: unknown,
+  options: { signal?: AbortSignal; timeoutMs: number },
+): Promise<T> {
+  return post<T>(url, JSON.stringify(body), { 'Content-Type': 'application/json' }, options);
+}
+
+async function post<T>(
+  url: string,
+  body: BodyInit,
+  headers: Record<string, string>,
   { signal, timeoutMs }: { signal?: AbortSignal; timeoutMs: number },
 ): Promise<T> {
   const controller = new AbortController();
@@ -171,8 +197,8 @@ async function postJson<T>(
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers,
+      body,
       signal: controller.signal,
     });
     if (!response.ok) throw new ApiError(await errorMessage(response));
@@ -196,6 +222,7 @@ async function errorMessage(response: Response): Promise<string> {
   } catch {
     // ignore, fall back to the status text below
   }
+  if (response.status === 415) return detail || 'Dieses Audioformat wird nicht unterstützt.';
   if (response.status === 413) return detail || `Der Text ist zu lang (höchstens ${MAX_INPUT_CHARS} Zeichen).`;
   if (response.status === 422) return detail || 'Dieser Text kann nicht übersetzt werden.';
   if (response.status === 502) return detail || 'Die Übersetzung ist gerade nicht verfügbar.';

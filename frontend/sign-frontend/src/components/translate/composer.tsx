@@ -1,4 +1,5 @@
-import { ArrowUp } from 'lucide-react-native';
+import { ArrowUp, Mic } from 'lucide-react-native';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,19 +9,11 @@ import { Font, Layout, Radius, Space } from '@/constants/theme';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import { useTheme } from '@/hooks/use-theme';
 
-type Props = {
-  value: string;
-  onChangeText: (text: string) => void;
-  onSubmit: () => void;
-  busy?: boolean;
-};
-
-/** Input bar at the bottom of the screen. */
-export function Composer({ value, onChangeText, onSubmit, busy }: Props) {
+/** Outer spacing and the rounded box. Shared by the input and the recorder. */
+export function ComposerFrame({ children, centered }: { children: ReactNode; centered?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
-  const canSend = value.trim().length > 0 && !busy;
 
   return (
     <View
@@ -29,32 +22,57 @@ export function Composer({ value, onChangeText, onSubmit, busy }: Props) {
         { paddingBottom: keyboardVisible ? Space.sm : Math.max(insets.bottom, Space.md) },
       ]}
     >
-      <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder="Satz eingeben"
-          placeholderTextColor={colors.muted}
-          accessibilityLabel="Satz eingeben"
-          multiline
-          maxLength={MAX_INPUT_CHARS}
-          submitBehavior="submit"
-          returnKeyType="send"
-          enterKeyHint="send"
-          onSubmitEditing={() => canSend && onSubmit()}
-          selectionColor={colors.text}
-          style={[styles.input, { color: colors.text }]}
-        />
-        <IconButton
-          icon={ArrowUp}
-          label="Übersetzen"
-          variant="solid"
-          size={36}
-          disabled={!canSend}
-          onPress={onSubmit}
-        />
+      <View
+        style={[
+          styles.box,
+          { backgroundColor: colors.surface, borderColor: colors.line },
+          centered && { alignItems: 'center' },
+        ]}
+      >
+        {children}
       </View>
     </View>
+  );
+}
+
+type Props = {
+  value: string;
+  onChangeText: (text: string) => void;
+  onSubmit: () => void;
+  onMic: () => void;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  busy?: boolean;
+};
+
+/** Input bar at the bottom of the screen. Shows the mic while empty, send otherwise. */
+export function Composer({ value, onChangeText, onSubmit, onMic, inputRef, busy }: Props) {
+  const { colors } = useTheme();
+  const hasText = value.trim().length > 0;
+
+  return (
+    <ComposerFrame>
+      <TextInput
+        ref={inputRef}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder="Satz eingeben"
+        placeholderTextColor={colors.muted}
+        accessibilityLabel="Satz eingeben"
+        multiline
+        maxLength={MAX_INPUT_CHARS}
+        submitBehavior="submit"
+        returnKeyType="send"
+        enterKeyHint="send"
+        onSubmitEditing={() => hasText && !busy && onSubmit()}
+        selectionColor={colors.text}
+        style={[styles.input, { color: colors.text }]}
+      />
+      {hasText ? (
+        <IconButton icon={ArrowUp} label="Übersetzen" variant="solid" size={36} disabled={busy} onPress={onSubmit} />
+      ) : (
+        <IconButton icon={Mic} label="Spracheingabe" size={36} disabled={busy} onPress={onMic} />
+      )}
+    </ComposerFrame>
   );
 }
 

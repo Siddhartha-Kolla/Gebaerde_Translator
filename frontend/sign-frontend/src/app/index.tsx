@@ -1,17 +1,20 @@
 import { useRouter } from 'expo-router';
 import { Bookmark, Settings, SquarePen } from 'lucide-react-native';
-import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Composer } from '@/components/translate/composer';
+import { RecorderBar } from '@/components/translate/recorder-bar';
 import { ResultView } from '@/components/translate/result-view';
 import { StartView } from '@/components/translate/start-view';
 import { ErrorStatus, LoadingStatus } from '@/components/translate/status-views';
 import { UserBubble } from '@/components/translate/user-bubble';
+import { VoiceNotice } from '@/components/translate/voice-notice';
 import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Layout, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useVoiceInput } from '@/hooks/use-voice-input';
 import { useTranslation } from '@/store/translation';
 
 export default function TranslateScreen() {
@@ -19,7 +22,14 @@ export default function TranslateScreen() {
   const router = useRouter();
   const { state, translate, reset } = useTranslation();
   const [text, setText] = useState('');
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const busy = state.status === 'loading';
+
+  // Recognised speech goes into the input so it can be corrected before sending.
+  const voice = useVoiceInput((spoken) => {
+    setText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+    inputRef.current?.focus();
+  });
 
   function submit(sentence: string) {
     if (!sentence.trim() || busy) return;
@@ -68,7 +78,29 @@ export default function TranslateScreen() {
           </ScrollView>
         )}
 
-        <Composer value={text} onChangeText={setText} onSubmit={() => submit(text)} busy={busy} />
+        {voice.notice && <VoiceNotice notice={voice.notice} onDismiss={voice.dismissNotice} />}
+
+        {voice.status === 'idle' ? (
+          <Composer
+            value={text}
+            onChangeText={setText}
+            onSubmit={() => submit(text)}
+            onMic={() => {
+              Keyboard.dismiss();
+              voice.start();
+            }}
+            inputRef={inputRef}
+            busy={busy}
+          />
+        ) : (
+          <RecorderBar
+            status={voice.status}
+            durationMs={voice.durationMs}
+            level={voice.level}
+            onStop={voice.finish}
+            onCancel={voice.cancel}
+          />
+        )}
       </KeyboardAvoidingView>
     </View>
   );

@@ -2,6 +2,7 @@ import { Play } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { VideoView, type VideoPlayer } from 'expo-video';
 
+import { apiConfig } from '@/api/translate';
 import { AppText } from '@/components/ui/app-text';
 import { Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,6 +26,7 @@ type Props = {
 export function SignStage({ player, signs, index, playing, hasVideo, onToggle }: Props) {
   const { colors } = useTheme();
   const sign = signs[index];
+  const reason = fallbackReason(sign);
 
   return (
     <View style={[styles.stage, { backgroundColor: colors.stage }]}>
@@ -35,9 +37,11 @@ export function SignStage({ player, signs, index, playing, hasVideo, onToggle }:
           <AppText variant="glossStage" style={[styles.fallbackGloss, { color: colors.stageText }]}>
             {sign.gloss}
           </AppText>
-          <AppText variant="small" style={{ color: colors.stageText, opacity: 0.7 }}>
-            {fallbackReason(sign)}
-          </AppText>
+          {reason && (
+            <AppText variant="small" style={{ color: colors.stageText, opacity: 0.7 }}>
+              {reason}
+            </AppText>
+          )}
         </View>
       )}
 
@@ -84,10 +88,11 @@ export function SignStage({ player, signs, index, playing, hasVideo, onToggle }:
   );
 }
 
-function fallbackReason(sign: SignItem): string {
+/** Why no clip is shown. Nothing to explain while no video server is in use. */
+function fallbackReason(sign: SignItem): string | null {
   if (sign.type === 'fingeralphabet') return 'Wird buchstabiert';
   if (sign.video) return 'Das Video konnte nicht geladen werden';
-  return 'Kein Video gefunden';
+  return apiConfig.videoUrl ? 'Kein Video gefunden' : null;
 }
 
 const styles = StyleSheet.create({
