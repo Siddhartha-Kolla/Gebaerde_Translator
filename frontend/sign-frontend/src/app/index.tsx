@@ -3,11 +3,13 @@ import { Bookmark, Settings, SquarePen } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { apiConfig } from '@/api/translate';
 import { Composer } from '@/components/translate/composer';
+import { LoadingView } from '@/components/translate/loading-view';
 import { RecorderBar } from '@/components/translate/recorder-bar';
 import { ResultView } from '@/components/translate/result-view';
 import { StartView } from '@/components/translate/start-view';
-import { ErrorStatus, LoadingStatus } from '@/components/translate/status-views';
+import { ErrorStatus } from '@/components/translate/status-views';
 import { UserBubble } from '@/components/translate/user-bubble';
 import { VoiceNotice } from '@/components/translate/voice-notice';
 import { IconButton } from '@/components/ui/icon-button';
@@ -65,7 +67,7 @@ export default function TranslateScreen() {
             {state.status === 'loading' && (
               <View style={styles.stack}>
                 <UserBubble text={state.text} />
-                <LoadingStatus step={state.step} />
+                <LoadingView text={state.text} step={state.step} withVideos={apiConfig.videoUrl !== null} />
               </View>
             )}
             {state.status === 'error' && (
