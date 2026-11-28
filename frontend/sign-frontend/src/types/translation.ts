@@ -25,6 +25,8 @@ export type SignItem = {
   type: SignType;
   /** Index into `TranslationResult.sentences`. */
   sentenceIndex: number;
+  /** Set on letters that spell a word which has no clip of its own. */
+  spelledWord?: string;
   /** Missing when the video server has no clip for this gloss. */
   video?: SignVideo;
 };

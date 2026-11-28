@@ -47,6 +47,8 @@ type VideoEntry = {
   author: string | null;
   trim_start?: number | null;
   trim_end?: number | null;
+  /** Letter clips, when the word has no clip of its own but can be spelled. */
+  spelling?: (VideoEntry & { letter: string })[] | null;
 };
 
 type VideoResponse = { dictionary: Record<string, VideoEntry> };
@@ -74,7 +76,7 @@ export async function translateText(
     original: s.original,
     mimik: s.mimik,
   }));
-  const signs: SignItem[] = dgs.saetze.flatMap((s, si) =>
+  let signs: SignItem[] = dgs.saetze.flatMap((s, si) =>
     s.glossen.map((g, gi) => ({
       id: `${si}-${gi}`,
       gloss: g.glosse,
@@ -88,7 +90,7 @@ export async function translateText(
   if (VIDEO_URL) {
     onStep?.('videos');
     try {
-      await attachVideos(signs, VIDEO_URL, signal);
+      signs = await attachVideos(signs, VIDEO_URL, signal);
     } catch (error) {
       if (signal?.aborted) throw error;
       notes.push('Die Gebärdenvideos konnten nicht geladen werden. Es werden nur die Glossen angezeigt.');
@@ -158,10 +160,14 @@ function withAbortAndTimeout<T>(task: Promise<T>, signal: AbortSignal | undefine
 }
 
 /** Look up a clip for every gloss that can have one and attach it. */
-async function attachVideos(signs: SignItem[], baseUrl: string, signal?: AbortSignal) {
+/**
+ * Attach a clip to every sign. A word without a clip of its own is replaced by
+ * the clips of its letters (fingerspelling), when the server has all of them.
+ */
+async function attachVideos(signs: SignItem[], baseUrl: string, signal?: AbortSignal): Promise<SignItem[]> {
   const queryOf = signs.map((s) => videoQuery(s));
   const words = [...new Set(queryOf.filter((q): q is string => !!q))];
-  if (words.length === 0) return;
+  if (words.length === 0) return signs;
 
   const response = await postJson<VideoResponse>(
     `${baseUrl}/api/glossary-videos`,
@@ -169,12 +175,24 @@ async function attachVideos(signs: SignItem[], baseUrl: string, signal?: AbortSi
     { signal, timeoutMs: 90_000 },
   );
 
-  signs.forEach((sign, i) => {
+  return signs.flatMap((sign, i): SignItem[] => {
     const query = queryOf[i];
     const entry = query ? response.dictionary[query.toLowerCase()] : undefined;
-    if (entry?.found && entry.video_url) {
-      sign.video = toVideo(entry);
+
+    if (entry?.found && entry.video_url) return [{ ...sign, video: toVideo(entry) }];
+
+    const letters = entry?.spelling;
+    if (letters && letters.length > 0 && letters.every((l) => l.found && l.video_url)) {
+      return letters.map((letter, k) => ({
+        id: `${sign.id}.${k}`,
+        gloss: letter.letter.toUpperCase(),
+        type: 'fingeralphabet',
+        sentenceIndex: sign.sentenceIndex,
+        spelledWord: sign.gloss,
+        video: toVideo(letter),
+      }));
     }
+    return [sign];
   });
 }
 

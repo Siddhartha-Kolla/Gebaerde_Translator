@@ -92,3 +92,27 @@ def test_einzelnes_zucken_verschiebt_den_start_nicht():
     diffs[5] = 3.0  # ein einzelner Ausreißer in der Ruhepose
     start, _ = trim.schnittzeiten(trim.aktive_spanne(diffs, fps), dauer)
     assert start > 1.5
+
+
+# --- Buchstabieren ---
+from main import buchstabier_zeichen  # noqa: E402
+
+
+def test_wort_wird_in_buchstaben_zerlegt():
+    assert buchstabier_zeichen("SCHWESTER") == list("schwester")
+
+
+def test_umlaut_und_eszett():
+    assert buchstabier_zeichen("GRÖSSE") == list("grösse")
+    assert buchstabier_zeichen("STRAßE") == list("strasse")
+
+
+def test_ziffern_werden_einzeln_buchstabiert():
+    assert buchstabier_zeichen("2026") == ["2", "0", "2", "6"]
+
+
+def test_nicht_buchstabierbar():
+    assert buchstabier_zeichen("ER/SIE") is None   # Schrägstrich
+    assert buchstabier_zeichen("M") is None        # ein Zeichen, nichts zu buchstabieren
+    assert buchstabier_zeichen("A" * 16) is None   # zu lang
+    assert buchstabier_zeichen("CAFÉ") is None     # Zeichen ohne Clip

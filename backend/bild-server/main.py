@@ -82,6 +82,23 @@ def tokenize(glossary_text: str) -> list[str]:
     return tokens
 
 
+BUCHSTABIERBAR = set("abcdefghijklmnopqrstuvwxyzäöü0123456789")
+MAX_BUCHSTABEN = 15
+
+
+def buchstabier_zeichen(word: str) -> list[str] | None:
+    """Zerlegt ein Wort in Zeichen, zu denen SignDict einen Clip hat (a-z, ä, ö, ü, 0-9).
+
+    ß wird zu ss. Bindestriche entfallen. Gibt None zurück, wenn das Wort nicht
+    buchstabiert werden kann (Schrägstrich, Sonderzeichen, zu lang, nur ein Zeichen)."""
+    zeichen = [c for c in word.casefold().replace("ß", "ss") if c != "-"]
+    if len(zeichen) < 2 or len(zeichen) > MAX_BUCHSTABEN:
+        return None
+    if not all(c in BUCHSTABIERBAR for c in zeichen):
+        return None
+    return zeichen
+
+
 def variants(text: str) -> set[str]:
     """SignDict schreibt Mehrfachbelegungen so: 'er, sie, es' oder 'sein, ihr'."""
     return {v.strip().casefold() for v in re.split(r"[,;]", text) if v.strip()}
@@ -219,6 +236,16 @@ async def get_glossary_videos(payload: GlossarRequest):
     # Wörterbuch: Glosse (klein geschrieben) -> Video-Objekt
     vocab_dictionary = {w.lower(): info for w, info in zip(unique, results)}
 
+    # Wörter ohne eigenes Video werden buchstabiert, wenn es zu allen Zeichen einen Clip gibt.
+    spellings = {w.lower(): buchstabier_zeichen(w) for w in unique if not vocab_dictionary[w.lower()]["found"]}
+    needed = list(dict.fromkeys(c for chars in spellings.values() for c in (chars or [])))
+    if needed:
+        async with httpx.AsyncClient() as client:
+            letter_infos = dict(zip(needed, await asyncio.gather(*(cached_video(client, c, limit) for c in needed))))
+        for key, chars in spellings.items():
+            if chars and all(letter_infos[c]["found"] for c in chars):
+                vocab_dictionary[key] = {**vocab_dictionary[key], "spelling": [{**letter_infos[c], "letter": c} for c in chars]}
+
     # Geordnete Liste der einzelnen Videos für die Wiedergabe nacheinander
     videos = []
     for index, word in enumerate(words):
@@ -236,6 +263,7 @@ async def get_glossary_videos(payload: GlossarRequest):
                 "author": info["author"],
                 "trim_start": info["trim_start"],
                 "trim_end": info["trim_end"],
+                "spelling": info.get("spelling"),
             }
         )
 

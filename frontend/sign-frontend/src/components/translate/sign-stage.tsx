@@ -63,7 +63,7 @@ export function SignStage({ player, signs, index, playing, hasVideo, onToggle }:
       <View style={styles.caption} pointerEvents="none">
         <View style={styles.captionRow}>
           <AppText variant="glossSmall" style={[styles.captionText, { color: '#FFFFFF' }]} numberOfLines={1}>
-            {sign.gloss}
+            {sign.spelledWord ? `${sign.gloss}  ·  ${sign.spelledWord}` : sign.gloss}
           </AppText>
           <AppText variant="caption" style={[styles.counter, { color: '#FFFFFF' }]}>
             {index + 1} / {signs.length}

@@ -44,6 +44,8 @@ export function ResultView({ result }: { result: TranslationResult }) {
   const missing = signs.filter((s) => !s.video && s.type !== 'fingeralphabet');
   const someVideos = signs.some((s) => s.video);
   const showMimik = sentences.some((s) => s.mimik);
+  const words = groupWords(signs);
+  const spelled = [...new Set(signs.flatMap((s) => (s.spelledWord ? [s.spelledWord] : [])))];
 
   return (
     <View style={styles.root}>
@@ -81,24 +83,25 @@ export function ResultView({ result }: { result: TranslationResult }) {
       </View>
 
       {settings.showGloss && (
-        <Text style={styles.glossLine} accessibilityLabel={`Glossen: ${result.signs.map((s) => s.gloss).join(' ')}`}>
-          {signs.map((sign, i) => (
-            <Text key={sign.id}>
-              <Text
-                onPress={() => jump(i)}
-                style={[
-                  Type.gloss,
-                  styles.glossWord,
-                  i === index
-                    ? { backgroundColor: colors.marker, color: colors.markerText }
-                    : { color: colors.text },
-                ]}
-              >
-                {` ${sign.gloss} `}
+        <Text style={styles.glossLine} accessibilityLabel={`Glossen: ${words.map((w) => w.label).join(' ')}`}>
+          {words.map((word) => {
+            const active = index >= word.start && index <= word.end;
+            return (
+              <Text key={word.key}>
+                <Text
+                  onPress={() => jump(word.start)}
+                  style={[
+                    Type.gloss,
+                    styles.glossWord,
+                    active ? { backgroundColor: colors.marker, color: colors.markerText } : { color: colors.text },
+                  ]}
+                >
+                  {` ${word.label} `}
+                </Text>
+                <Text style={Type.gloss}> </Text>
               </Text>
-              <Text style={Type.gloss}> </Text>
-            </Text>
-          ))}
+            );
+          })}
         </Text>
       )}
 
@@ -114,6 +117,12 @@ export function ResultView({ result }: { result: TranslationResult }) {
         </AppText>
       )}
 
+      {spelled.length > 0 && (
+        <AppText variant="small" tone="muted">
+          Buchstabiert: {spelled.join(', ')}.
+        </AppText>
+      )}
+
       {notes.map((note) => (
         <AppText key={note} variant="small" tone="muted">
           {note}
@@ -121,6 +130,24 @@ export function ResultView({ result }: { result: TranslationResult }) {
       ))}
     </View>
   );
+}
+
+type Word = { key: string; label: string; start: number; end: number };
+
+/** Letters that spell one word are shown as that word, highlighted while any of its letters plays. */
+function groupWords(signs: TranslationResult['signs']): Word[] {
+  const words: Word[] = [];
+  signs.forEach((sign, i) => {
+    const last = words[words.length - 1];
+    if (sign.spelledWord && last && last.label === sign.spelledWord && sign.id.startsWith(`${last.key}.`)) {
+      last.end = i;
+    } else if (sign.spelledWord) {
+      words.push({ key: sign.id.split('.')[0], label: sign.spelledWord, start: i, end: i });
+    } else {
+      words.push({ key: sign.id, label: sign.gloss, start: i, end: i });
+    }
+  });
+  return words;
 }
 
 const styles = StyleSheet.create({
