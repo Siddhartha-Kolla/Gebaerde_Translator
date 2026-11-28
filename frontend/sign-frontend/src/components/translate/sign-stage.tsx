@@ -18,6 +18,10 @@ type Props = {
   /** True while a clip is shown. Otherwise the gloss is shown as text. */
   hasVideo: boolean;
   onToggle: () => void;
+  /** Flip the video, so learners can copy the signer as in a mirror. */
+  mirror?: boolean;
+  /** Hide the name of the sign, for exercises where it is the answer. */
+  hideLabel?: boolean;
 };
 
 /**
@@ -25,7 +29,7 @@ type Props = {
  * when there is no clip. A segmented bar at the bottom has one segment per
  * sign, the current one in the marker colour.
  */
-export function SignStage({ players, active, signs, index, playing, hasVideo, onToggle }: Props) {
+export function SignStage({ players, active, signs, index, playing, hasVideo, onToggle, mirror, hideLabel }: Props) {
   const { colors } = useTheme();
   const sign = signs[index];
   const reason = fallbackReason(sign);
@@ -33,21 +37,23 @@ export function SignStage({ players, active, signs, index, playing, hasVideo, on
   return (
     <View style={[styles.stage, { backgroundColor: colors.stage }]}>
       {/* Both players stay mounted. The one that is not playing is hidden but already holds the next clip. */}
-      {players.map((player, slot) => (
-        <VideoView
-          key={slot}
-          player={player}
-          style={[StyleSheet.absoluteFill, { opacity: slot === active ? 1 : 0 }]}
-          contentFit="contain"
-          nativeControls={false}
-          surfaceType="textureView"
-        />
-      ))}
+      <View style={[StyleSheet.absoluteFill, mirror && styles.mirrored]}>
+        {players.map((player, slot) => (
+          <VideoView
+            key={slot}
+            player={player}
+            style={[StyleSheet.absoluteFill, { opacity: slot === active ? 1 : 0 }]}
+            contentFit="contain"
+            nativeControls={false}
+            surfaceType="textureView"
+          />
+        ))}
+      </View>
 
       {!hasVideo && (
         <View style={[styles.fallback, { backgroundColor: colors.stage }]}>
           <AppText variant="glossStage" style={[styles.fallbackGloss, { color: colors.stageText }]}>
-            {sign.gloss}
+            {hideLabel ? '?' : sign.gloss}
           </AppText>
           {reason && (
             <AppText variant="small" style={{ color: colors.stageText, opacity: 0.7 }}>
@@ -75,7 +81,7 @@ export function SignStage({ players, active, signs, index, playing, hasVideo, on
       <View style={styles.caption} pointerEvents="none">
         <View style={styles.captionRow}>
           <AppText variant="glossSmall" style={[styles.captionText, { color: '#FFFFFF' }]} numberOfLines={1}>
-            {sign.spelledWord ? `${sign.gloss}  ·  ${sign.spelledWord}` : sign.gloss}
+            {hideLabel ? '' : sign.spelledWord ? `${sign.gloss}  ·  ${sign.spelledWord}` : sign.gloss}
           </AppText>
           <AppText variant="caption" style={[styles.counter, { color: '#FFFFFF' }]}>
             {index + 1} / {signs.length}
@@ -108,6 +114,7 @@ function fallbackReason(sign: SignItem): string | null {
 }
 
 const styles = StyleSheet.create({
+  mirrored: { transform: [{ scaleX: -1 }] },
   stage: {
     width: '100%',
     aspectRatio: 4 / 3,

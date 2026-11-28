@@ -2,6 +2,8 @@
 
 Eine Handy-App, die deutsche Sätze in Deutsche Gebärdensprache (DGS) übersetzt. Man tippt oder spricht einen Satz, ein Sprachmodell bringt ihn in DGS-Reihenfolge, und die App zeigt die Gebärden als Videos nacheinander. Tempo, Schleife und einzelne Gebärden lassen sich steuern.
 
+Zum Lernen gibt es ein Wörterbuch (mit Varianten), ein Fingeralphabet mit Buchstabierübung und Vokabelkarten mit Wiederholungsplan. Dazu Übungshilfen am Player: Spiegeln, 0,25-faches Tempo und eine Gebärde wiederholen.
+
 ```
 frontend/sign-frontend/   Expo-App (React Native, TypeScript)
 backend/dgs-backend/      Text und Sprache → DGS-Glossen (FastAPI + Gemini)

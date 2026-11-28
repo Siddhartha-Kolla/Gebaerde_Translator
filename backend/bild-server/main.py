@@ -18,7 +18,7 @@ import time
 from collections import defaultdict, deque
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -252,6 +252,79 @@ async def cached_video(client: httpx.AsyncClient, word: str, limit: asyncio.Sema
     if cacheable:
         _cache[key] = (time.monotonic(), info)
     return info
+
+
+MAX_TREFFER_MIT_SCHNITT = 8
+_schnitt_cache: dict[str, tuple[float, tuple[float, float] | None]] = {}
+
+
+async def cached_schnitt(client: httpx.AsyncClient, url: str, limit: asyncio.Semaphore) -> tuple[float, float] | None:
+    """Schnittzeiten pro Video-Adresse, eine Stunde im Speicher."""
+    hit = _schnitt_cache.get(url)
+    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    async with limit:
+        schnitt = await trim_zeiten(client, url)
+    _schnitt_cache[url] = (time.monotonic(), schnitt)
+    return schnitt
+
+
+def waehle_treffer(entries: list[dict], suchwort: str, limit: int) -> list[tuple[dict, bool]]:
+    """Wörterbuch-Ergebnis: genaue Treffer zuerst (kleingeschriebene vor Nomen), dann ähnliche Einträge.
+
+    Gibt (Eintrag, genau) zurück. Einträge ohne Video werden ausgelassen."""
+    wanted = {suchwort.casefold()}
+    mit_video = [e for e in entries if (e.get("currentVideo") or {}).get("videoUrl")]
+    genau = [e for e in mit_video if wanted <= variants(e.get("text") or "")]
+    genau.sort(key=lambda e: (e.get("text") or "") != (e.get("text") or "").lower())
+    aehnlich = [e for e in mit_video if e not in genau]
+    return ([(e, True) for e in genau] + [(e, False) for e in aehnlich])[:limit]
+
+
+@app.get("/api/search", dependencies=[Depends(require_app_token), Depends(begrenze)])
+async def search_dictionary(q: str = Query(..., min_length=1, max_length=60), limit: int = Query(12, ge=1, le=30)):
+    """Wörterbuch: alle Gebärden zu einem Suchwort. Mehrere Einträge sind Varianten, zum Beispiel regionale."""
+    suchwort = q.strip()
+    if not suchwort:
+        raise HTTPException(422, "Suchwort darf nicht leer sein.")
+
+    try:
+        async with httpx.AsyncClient() as client:
+            entries = await search_signdict(client, suchwort)
+            treffer = waehle_treffer(entries, suchwort, limit)
+            limit_sem = asyncio.Semaphore(MAX_PARALLEL_REQUESTS)
+            schnitte = await asyncio.gather(
+                *(
+                    cached_schnitt(client, e["currentVideo"]["videoUrl"], limit_sem) if i < MAX_TREFFER_MIT_SCHNITT else _kein_schnitt()
+                    for i, (e, _) in enumerate(treffer)
+                )
+            )
+    except httpx.HTTPError as exc:
+        print(f"[Suche '{suchwort}' fehlgeschlagen]: {exc}")
+        raise HTTPException(502, "SignDict ist gerade nicht erreichbar.") from exc
+
+    ergebnisse = []
+    for (entry, genau), schnitt in zip(treffer, schnitte):
+        info = video_info(suchwort, entry, schnitt)
+        ergebnisse.append(
+            {
+                "id": str(entry.get("id")),
+                "text": entry.get("text"),
+                "exact": genau,
+                "video_url": info["video_url"],
+                "author": info["author"],
+                "license": info["license"],
+                "copyright": info["copyright"],
+                "original_href": info["original_href"],
+                "trim_start": info["trim_start"],
+                "trim_end": info["trim_end"],
+            }
+        )
+    return {"query": suchwort, "results": ergebnisse}
+
+
+async def _kein_schnitt() -> None:
+    return None
 
 
 @app.get("/")

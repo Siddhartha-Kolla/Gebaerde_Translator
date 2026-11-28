@@ -14,6 +14,7 @@ import { localUriFor, syncOfflineVideos, type OfflineStats } from '@/lib/offline
 import type { TranslationResult } from '@/types/translation';
 
 import { useHistory } from './history';
+import { useVocabulary } from './vocabulary';
 import { useSettings } from './settings';
 
 type OfflineContextValue = {
@@ -31,12 +32,13 @@ export function videoUrlsOf(result: TranslationResult): string[] {
 }
 
 /**
- * Keeps the videos of favourite translations on the device. It compares what the favourites need
+ * Keeps the videos of favourite translations and of the vocabulary cards on the device. It compares what the favourites need
  * with what is stored and fixes the difference, so favouriting, unfavouriting, deleting and
  * switching the setting all lead to the right result.
  */
 export function OfflineProvider({ children }: { children: ReactNode }) {
   const history = useHistory();
+  const vocabulary = useVocabulary();
   const { settings, ready: settingsReady } = useSettings();
   const [stats, setStats] = useState<OfflineStats>({ count: 0, bytes: 0, failed: 0 });
   const [syncing, setSyncing] = useState(false);
@@ -47,9 +49,10 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   const desired = useMemo(() => {
     if (!settings.offlineFavorites) return [];
-    const urls = history.entries.filter((e) => e.favorite).flatMap((e) => videoUrlsOf(e.result));
-    return [...new Set(urls)].sort();
-  }, [history.entries, settings.offlineFavorites]);
+    const favourites = history.entries.filter((e) => e.favorite).flatMap((e) => videoUrlsOf(e.result));
+    const learning = vocabulary.entries.map((e) => e.video.url);
+    return [...new Set([...favourites, ...learning])].sort();
+  }, [history.entries, vocabulary.entries, settings.offlineFavorites]);
   const desiredKey = desired.join('\n');
 
   const run = useCallback(async () => {
@@ -70,7 +73,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Wait until history and settings are loaded. An empty list during start-up must not delete anything.
-  const loaded = history.ready && settingsReady;
+  const loaded = history.ready && vocabulary.ready && settingsReady;
   useEffect(() => {
     if (!loaded) return;
     latest.current = desiredKey ? desiredKey.split('\n') : [];

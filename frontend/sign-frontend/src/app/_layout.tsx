@@ -19,6 +19,7 @@ import { HistoryProvider, useHistory } from '@/store/history';
 import { OfflineProvider } from '@/store/offline';
 import { SettingsProvider, useSettings } from '@/store/settings';
 import { TranslationProvider } from '@/store/translation';
+import { VocabularyProvider, useVocabulary } from '@/store/vocabulary';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,11 +28,13 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SettingsProvider>
         <HistoryProvider>
-          <OfflineProvider>
-            <TranslationProvider>
-              <Shell />
-            </TranslationProvider>
-          </OfflineProvider>
+          <VocabularyProvider>
+            <OfflineProvider>
+              <TranslationProvider>
+                <Shell />
+              </TranslationProvider>
+            </OfflineProvider>
+          </VocabularyProvider>
         </HistoryProvider>
       </SettingsProvider>
     </SafeAreaProvider>
@@ -42,6 +45,7 @@ function Shell() {
   const { colors, scheme } = useTheme();
   const settings = useSettings();
   const history = useHistory();
+  const vocabulary = useVocabulary();
 
   const [fontsLoaded, fontError] = useFonts({
     [Font.regular]: AtkinsonHyperlegibleNext_400Regular,
@@ -52,7 +56,7 @@ function Shell() {
     [Font.monoMedium]: IBMPlexMono_500Medium,
   });
 
-  const ready = (fontsLoaded || fontError !== null) && settings.ready && history.ready;
+  const ready = (fontsLoaded || fontError !== null) && settings.ready && history.ready && vocabulary.ready;
   const [launchDone, setLaunchDone] = useState(false);
   const onLaunchDone = useCallback(() => setLaunchDone(true), []);
 

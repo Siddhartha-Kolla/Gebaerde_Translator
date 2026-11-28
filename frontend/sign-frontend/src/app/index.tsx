@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bookmark, Settings, SquarePen } from 'lucide-react-native';
+import { Bookmark, GraduationCap, Settings, SquarePen } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -44,7 +44,12 @@ export default function TranslateScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title="SignBridge"
-        left={<IconButton icon={Bookmark} label="Gespeichert" onPress={() => router.push('/saved')} />}
+        left={
+          <>
+            <IconButton icon={Bookmark} label="Gespeichert" onPress={() => router.push('/saved')} />
+            <IconButton icon={GraduationCap} label="Lernen" onPress={() => router.push('/learn')} />
+          </>
+        }
         right={
           <>
             {state.status !== 'idle' && <IconButton icon={SquarePen} label="Neue Übersetzung" onPress={reset} />}

@@ -15,6 +15,8 @@ export type SignVideo = {
    */
   trimStart: number | null;
   trimEnd: number | null;
+  /** The word of the dictionary entry this clip belongs to, e.g. "er, sie, es". */
+  label?: string;
 };
 
 /** One sign in the translated sequence. */

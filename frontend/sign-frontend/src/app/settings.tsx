@@ -18,6 +18,7 @@ import { useOffline } from '@/store/offline';
 import { useSettings, type Speed, type ThemePreference } from '@/store/settings';
 
 const SPEEDS = [
+  { value: 0.25 as Speed, label: '0,25×' },
   { value: 0.5 as Speed, label: '0,5×' },
   { value: 0.75 as Speed, label: '0,75×' },
   { value: 1 as Speed, label: '1×' },
@@ -54,6 +55,9 @@ export default function SettingsScreen() {
               label="Standardtempo"
               size="md"
             />
+          </Row>
+          <Row label="Spiegeln" hint="Dreht die Videos um, damit du die Gebärden wie vor einem Spiegel nachmachen kannst.">
+            <Toggle value={settings.mirror} onChange={(v) => set('mirror', v)} label="Videos spiegeln" />
           </Row>
           <Row label="Schleife" hint="Die Folge beginnt nach dem Ende von vorn.">
             <Toggle value={settings.loop} onChange={(v) => set('loop', v)} label="Schleife" />

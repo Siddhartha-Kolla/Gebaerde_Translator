@@ -101,6 +101,7 @@ Zum Modell: `gemini-3.5-flash-lite` antwortete im Test in etwa einer Sekunde, `g
 |---|---|---|
 | GET | `/` | Status |
 | POST | `/api/glossary-videos` | `{"glossary_text": "MORGEN ICH KINO GEHEN"}` → ein Video pro Glosse |
+| GET | `/api/search?q=kino&limit=12` | Wörterbuch: alle Gebärden zu einem Wort, genaue Treffer zuerst, mit Schnittzeiten. Mehrere Treffer sind Varianten. |
 
 Der `bild-server` sucht jede Glosse bei SignDict und nimmt nur einen exakten Treffer. Gibt es keinen, buchstabiert er das Wort aus Buchstabenvideos. Zu jedem Video liefert er außerdem Start- und Endzeit der eigentlichen Gebärde, damit die App die Ruhepausen überspringen kann. Dafür braucht er OpenCV, das im Docker-Image schon enthalten ist.
 

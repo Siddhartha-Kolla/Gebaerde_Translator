@@ -150,3 +150,55 @@ def test_begrenzung_pro_minute(monkeypatch):
     assert anfrage(web).status_code == 200
     assert anfrage(web).status_code == 429
     main._anfragen.clear()
+
+
+# --- Wörterbuch-Suche ---
+from main import waehle_treffer  # noqa: E402
+
+
+def test_genaue_treffer_stehen_vor_aehnlichen():
+    entries = [entry("Erbse"), entry("Morgen"), entry("morgen"), entry("Erde")]
+    treffer = waehle_treffer(entries, "morgen", 10)
+    assert [e["text"] for e, _ in treffer] == ["morgen", "Morgen", "Erbse", "Erde"]
+    assert [genau for _, genau in treffer] == [True, True, False, False]
+
+
+def test_limit_und_eintraege_ohne_video():
+    ohne_video = {"id": 1, "text": "kino", "currentVideo": None}
+    entries = [ohne_video] + [entry(f"kino{i}") for i in range(5)]
+    treffer = waehle_treffer(entries, "kino", 3)
+    assert len(treffer) == 3
+    assert all(e["currentVideo"] for e, _ in treffer)
+
+
+def test_suche_endpunkt(monkeypatch):
+    monkeypatch.setattr(main, "APP_TOKEN", "")
+    main._anfragen.clear()
+
+    async def fake_suche(client, term):
+        assert term == "Kino"
+        return [entry("Kinosaal", "http://v/saal.mp4"), entry("Kino", "http://v/kino.mp4")]
+
+    async def fake_schnitt(client, url):
+        return (1.0, 2.5) if url.endswith("kino.mp4") else None
+
+    monkeypatch.setattr(main, "search_signdict", fake_suche)
+    monkeypatch.setattr(main, "trim_zeiten", fake_schnitt)
+    main._schnitt_cache.clear()
+
+    antwort = TestClient(main.app).get("/api/search", params={"q": " Kino "})
+    assert antwort.status_code == 200
+    daten = antwort.json()
+    assert daten["query"] == "Kino"
+    erster, zweiter = daten["results"]
+    assert erster["text"] == "Kino" and erster["exact"] is True
+    assert erster["trim_start"] == 1.0 and erster["trim_end"] == 2.5
+    assert zweiter["text"] == "Kinosaal" and zweiter["exact"] is False
+    assert zweiter["trim_start"] is None
+
+
+def test_suche_braucht_token_und_text(monkeypatch):
+    monkeypatch.setattr(main, "APP_TOKEN", "geheim")
+    web = TestClient(main.app)
+    assert web.get("/api/search", params={"q": "kino"}).status_code == 401
+    assert web.get("/api/search", params={"q": ""}, headers={"X-App-Token": "geheim"}).status_code == 422

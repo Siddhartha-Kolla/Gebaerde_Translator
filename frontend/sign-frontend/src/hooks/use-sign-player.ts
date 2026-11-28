@@ -40,7 +40,7 @@ function seekTo(player: VideoPlayer, seconds: number) {
  * Remount the component that uses this hook (change its `key`) for a new translation so all
  * state starts fresh.
  */
-export function useSignPlayer(signs: SignItem[], speed: number, loop: boolean) {
+export function useSignPlayer(signs: SignItem[], speed: number, loop: boolean, repeatSign = false) {
   const playerA = useVideoPlayer(null, configure);
   const playerB = useVideoPlayer(null, configure);
   const playerOf = (slot: Slot) => (slot === 0 ? playerA : playerB);
@@ -113,6 +113,12 @@ export function useSignPlayer(signs: SignItem[], speed: number, loop: boolean) {
     // The clip end can be reported twice (time update and end event).
     if (advancedRun.current === run) return;
     advancedRun.current = run;
+
+    // Practice mode: stay on this sign and play it again.
+    if (repeatSign) {
+      goTo(index);
+      return;
+    }
 
     const next = nextIndexOf(signs.length, index, loop);
     if (next === null) {

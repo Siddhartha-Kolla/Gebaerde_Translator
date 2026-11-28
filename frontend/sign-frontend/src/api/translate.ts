@@ -43,13 +43,14 @@ type DgsResponse = {
   hinweise: string[];
 };
 
-type VideoEntry = {
+export type VideoEntry = {
   found: boolean;
   video_url: string | null;
   license: string | null;
   copyright: string | null;
   original_href: string | null;
   author: string | null;
+  matched_text?: string | null;
   trim_start?: number | null;
   trim_end?: number | null;
   /** Letter clips, when the word has no clip of its own but can be spelled. */
@@ -220,13 +221,14 @@ async function attachVideos(signs: SignItem[], baseUrl: string, signal?: AbortSi
   });
 }
 
-function toVideo(entry: VideoEntry): SignVideo {
+export function toVideo(entry: VideoEntry): SignVideo {
   return {
     url: entry.video_url as string,
     author: entry.author,
     license: entry.license,
     copyright: entry.copyright,
     sourceUrl: entry.original_href,
+    label: entry.matched_text ?? undefined,
     trimStart: entry.trim_start ?? null,
     trimEnd: entry.trim_end ?? null,
   };
@@ -260,7 +262,7 @@ function buildResult(
 
 /* ---------------------------------------------------------------- */
 
-function postJson<T>(
+export function postJson<T>(
   url: string,
   body: unknown,
   options: { signal?: AbortSignal; timeoutMs: number },
@@ -268,11 +270,17 @@ function postJson<T>(
   return post<T>(url, JSON.stringify(body), { 'Content-Type': 'application/json', ...authHeaders(url) }, options);
 }
 
+/** GET with the same timeout, token and error handling as the POST calls. */
+export function getJson<T>(url: string, options: { signal?: AbortSignal; timeoutMs: number }): Promise<T> {
+  return post<T>(url, undefined, authHeaders(url), options, 'GET');
+}
+
 async function post<T>(
   url: string,
-  body: BodyInit,
+  body: BodyInit | undefined,
   headers: Record<string, string>,
   { signal, timeoutMs }: { signal?: AbortSignal; timeoutMs: number },
+  method: 'POST' | 'GET' = 'POST',
 ): Promise<T> {
   const controller = new AbortController();
   let timedOut = false;
@@ -285,7 +293,7 @@ async function post<T>(
 
   try {
     const response = await fetch(url, {
-      method: 'POST',
+      method,
       headers,
       body,
       signal: controller.signal,

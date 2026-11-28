@@ -1,4 +1,4 @@
-import { Pause, Play, Repeat, RotateCcw } from 'lucide-react-native';
+import { FlipHorizontal2, Pause, Play, Repeat, Repeat1, RotateCcw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { apiConfig } from '@/api/translate';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ToggleChip } from '@/components/ui/toggle-chip';
 import { Control, Space, Type } from '@/constants/theme';
 import { useSignPlayer } from '@/hooks/use-sign-player';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,10 +14,12 @@ import { useSettings, type Speed } from '@/store/settings';
 import type { TranslationResult } from '@/types/translation';
 
 import { FeedbackForm } from './feedback-form';
+import { VocabAdd } from './vocab-add';
 import { SignStage } from './sign-stage';
 import { UserBubble } from './user-bubble';
 
 const SPEEDS = [
+  { value: 0.25 as Speed, label: '0,25×' },
   { value: 0.5 as Speed, label: '0,5×' },
   { value: 0.75 as Speed, label: '0,75×' },
   { value: 1 as Speed, label: '1×' },
@@ -25,12 +28,13 @@ const SPEEDS = [
 /** A finished translation with player. Give it a `key` per result. */
 export function ResultView({ result }: { result: TranslationResult }) {
   const { colors } = useTheme();
-  const { settings } = useSettings();
+  const { settings, set } = useSettings();
   const [speed, setSpeed] = useState<Speed>(settings.speed);
   const [loop, setLoop] = useState(settings.loop);
+  const [repeatSign, setRepeatSign] = useState(false);
   const { signs, sentences, notes } = result;
 
-  const { players, active, index, current, playing, hasVideo, toggle, restart, jump } = useSignPlayer(signs, speed, loop);
+  const { players, active, index, current, playing, hasVideo, toggle, restart, jump } = useSignPlayer(signs, speed, loop, repeatSign);
 
   if (signs.length === 0) {
     return (
@@ -54,7 +58,7 @@ export function ResultView({ result }: { result: TranslationResult }) {
       <UserBubble text={result.original} />
 
       <View style={styles.block}>
-        <SignStage players={players} active={active} signs={signs} index={index} playing={playing} hasVideo={hasVideo} onToggle={toggle} />
+        <SignStage players={players} active={active} signs={signs} index={index} playing={playing} hasVideo={hasVideo} onToggle={toggle} mirror={settings.mirror} />
 
         {/* Fixed height so the controls do not jump between signs. */}
         <View style={styles.credit}>
@@ -79,8 +83,16 @@ export function ResultView({ result }: { result: TranslationResult }) {
             onPress={toggle}
           />
           <IconButton icon={Repeat} label="Schleife" active={loop} onPress={() => setLoop((v) => !v)} />
-          <View style={styles.spacer} />
-          <SegmentedControl options={SPEEDS} value={speed} onChange={setSpeed} label="Tempo" />
+          <View style={styles.speed}>
+            <SegmentedControl options={SPEEDS} value={speed} onChange={setSpeed} label="Tempo" />
+          </View>
+        </View>
+
+        {/* Practice aids: copy the signer in a mirror, or watch one sign again and again. */}
+        <View style={styles.practice}>
+          <ToggleChip icon={FlipHorizontal2} label="Spiegeln" active={settings.mirror} onPress={() => set('mirror', !settings.mirror)} />
+          <ToggleChip icon={Repeat1} label="Gebärde wiederholen" active={repeatSign} onPress={() => setRepeatSign((v) => !v)} />
+          <VocabAdd sign={current} />
         </View>
       </View>
 
@@ -158,8 +170,9 @@ const styles = StyleSheet.create({
   root: { gap: Space.xl },
   block: { gap: Space.sm },
   credit: { minHeight: 16 },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, minHeight: Control.touch },
-  spacer: { flex: 1 },
+  controls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Space.xs, minHeight: Control.touch },
+  speed: { marginLeft: 'auto' },
+  practice: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm, paddingTop: Space.xs },
   glossLine: { fontFamily: Type.gloss.fontFamily },
   glossWord: { borderRadius: 3, overflow: 'hidden' },
 });

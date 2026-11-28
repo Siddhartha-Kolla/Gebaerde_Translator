@@ -3,11 +3,13 @@ import { Appearance } from 'react-native';
 
 import { loadJson, saveJson } from '@/lib/storage';
 
-export type Speed = 0.5 | 0.75 | 1;
+export type Speed = 0.25 | 0.5 | 0.75 | 1;
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type Settings = {
   speed: Speed;
+  /** Flip the videos, so learners can copy the signer as in a mirror. */
+  mirror: boolean;
   /** Keep the videos of favourites on the device. */
   offlineFavorites: boolean;
   loop: boolean;
@@ -15,7 +17,7 @@ export type Settings = {
   theme: ThemePreference;
 };
 
-const DEFAULTS: Settings = { offlineFavorites: true, speed: 1, loop: false, showGloss: true, theme: 'system' };
+const DEFAULTS: Settings = { offlineFavorites: true, mirror: false, speed: 1, loop: false, showGloss: true, theme: 'system' };
 const KEY = 'settings:v1';
 
 type SettingsContextValue = {
