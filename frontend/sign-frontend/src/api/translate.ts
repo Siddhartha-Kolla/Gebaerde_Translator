@@ -1,3 +1,5 @@
+import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
+
 import type {
   SentenceInfo,
   SignItem,
@@ -97,17 +99,60 @@ export async function translateText(
 /**
  * Send a recording to the backend and get the recognised German text back.
  * The text is not translated yet, so the user can correct it first.
+ *
+ * The file is uploaded natively (multipart, field "audio"), which is more
+ * reliable for local files than building a FormData body for fetch.
  */
 export async function transcribeAudio(fileUri: string, signal?: AbortSignal): Promise<string> {
   if (!DGS_URL) {
     throw new ApiError('Spracheingabe braucht den DGS-Server. Trage EXPO_PUBLIC_DGS_API_URL in .env.local ein.');
   }
-  const form = new FormData();
-  // React Native uploads files described by uri, name and type.
-  form.append('audio', { uri: fileUri, name: 'aufnahme.m4a', type: 'audio/mp4' } as unknown as Blob);
+  const url = `${DGS_URL}/api/v1/transkribieren`;
+  if (__DEV__) console.log(`[api] upload ${fileUri} -> ${url}`);
 
-  const data = await post<{ text: string }>(`${DGS_URL}/api/v1/transkribieren`, form, {}, { signal, timeoutMs: 60_000 });
-  return data.text.trim();
+  let result: { status: number; body: string };
+  try {
+    result = await withAbortAndTimeout(
+      uploadAsync(url, fileUri, {
+        httpMethod: 'POST',
+        uploadType: FileSystemUploadType.MULTIPART,
+        fieldName: 'audio',
+        mimeType: 'audio/mp4',
+      }),
+      signal,
+      60_000,
+    );
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (__DEV__) console.warn('[api] upload failed', error);
+    if (error instanceof ApiError) throw error;
+    throw new ApiError('Die Aufnahme konnte nicht hochgeladen werden. Prüfe die Verbindung zum Server.');
+  }
+
+  if (__DEV__) console.log(`[api] upload answered ${result.status}`);
+  if (result.status < 200 || result.status >= 300) {
+    throw new ApiError(messageFor(result.status, detailOf(result.body)));
+  }
+  try {
+    return (JSON.parse(result.body) as { text: string }).text.trim();
+  } catch {
+    throw new ApiError('Die Antwort des Servers war unlesbar.');
+  }
+}
+
+function withAbortAndTimeout<T>(task: Promise<T>, signal: AbortSignal | undefined, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new ApiError('Der Server hat zu lange gebraucht. Versuche es gleich noch einmal.')),
+      ms,
+    );
+    const onAbort = () => reject(new Error('aborted'));
+    signal?.addEventListener('abort', onAbort);
+    task.then(resolve, reject).finally(() => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    });
+  });
 }
 
 /** Look up a clip for every gloss that can have one and attach it. */
@@ -210,6 +255,7 @@ async function post<T>(
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (signal?.aborted) throw error;
+    if (__DEV__) console.warn('[api] request failed', url, error);
     if (timedOut) throw new ApiError('Der Server hat zu lange gebraucht. Versuche es gleich noch einmal.');
     throw new ApiError('Der Server ist nicht erreichbar. Prüfe die Verbindung und die Server-Adresse.');
   } finally {
@@ -219,18 +265,31 @@ async function post<T>(
 }
 
 async function errorMessage(response: Response): Promise<string> {
-  let detail = '';
+  let body = '';
   try {
-    const data = (await response.json()) as { detail?: unknown };
-    if (typeof data.detail === 'string') detail = data.detail;
+    body = await response.text();
   } catch {
-    // ignore, fall back to the status text below
+    // fall back to the status code below
   }
-  if (response.status === 415) return detail || 'Dieses Audioformat wird nicht unterstützt.';
-  if (response.status === 413) return detail || `Der Text ist zu lang (höchstens ${MAX_INPUT_CHARS} Zeichen).`;
-  if (response.status === 422) return detail || 'Dieser Text kann nicht übersetzt werden.';
-  if (response.status === 502) return detail || 'Die Übersetzung ist gerade nicht verfügbar.';
-  return detail || `Der Server meldet einen Fehler (${response.status}).`;
+  return messageFor(response.status, detailOf(body));
+}
+
+/** FastAPI error bodies look like {"detail": "..."}. */
+function detailOf(body: string): string {
+  try {
+    const data = JSON.parse(body) as { detail?: unknown };
+    return typeof data.detail === 'string' ? data.detail : '';
+  } catch {
+    return '';
+  }
+}
+
+function messageFor(status: number, detail: string): string {
+  if (status === 415) return detail || 'Dieses Audioformat wird nicht unterstützt.';
+  if (status === 413) return detail || `Der Text ist zu lang (höchstens ${MAX_INPUT_CHARS} Zeichen).`;
+  if (status === 422) return detail || 'Dieser Text kann nicht übersetzt werden.';
+  if (status === 502) return detail || 'Die Übersetzung ist gerade nicht verfügbar.';
+  return detail || `Der Server meldet einen Fehler (${status}).`;
 }
 
 function clean(url: string | undefined): string | null {
