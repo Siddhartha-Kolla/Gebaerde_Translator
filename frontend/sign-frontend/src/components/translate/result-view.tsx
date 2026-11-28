@@ -1,0 +1,134 @@
+import { Pause, Play, Repeat, RotateCcw } from 'lucide-react-native';
+import { useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+
+import { AppText } from '@/components/ui/app-text';
+import { IconButton } from '@/components/ui/icon-button';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Control, Space, Type } from '@/constants/theme';
+import { useSignPlayer } from '@/hooks/use-sign-player';
+import { useTheme } from '@/hooks/use-theme';
+import { useSettings, type Speed } from '@/store/settings';
+import type { TranslationResult } from '@/types/translation';
+
+import { SignStage } from './sign-stage';
+import { UserBubble } from './user-bubble';
+
+const SPEEDS = [
+  { value: 0.5 as Speed, label: '0,5×' },
+  { value: 0.75 as Speed, label: '0,75×' },
+  { value: 1 as Speed, label: '1×' },
+];
+
+/** A finished translation with player. Give it a `key` per result. */
+export function ResultView({ result }: { result: TranslationResult }) {
+  const { colors } = useTheme();
+  const { settings } = useSettings();
+  const [speed, setSpeed] = useState<Speed>(settings.speed);
+  const [loop, setLoop] = useState(settings.loop);
+  const { signs, sentences, notes } = result;
+
+  const { player, index, current, playing, hasVideo, toggle, restart, jump } = useSignPlayer(signs, speed, loop);
+
+  if (signs.length === 0) {
+    return (
+      <View style={styles.root}>
+        <UserBubble text={result.original} />
+        <AppText tone="muted">Zu diesem Text gibt es keine Gebärden.</AppText>
+      </View>
+    );
+  }
+
+  const video = current.video;
+  const credit = video ? [video.author && `Video: ${video.author}`, video.license, 'SignDict'].filter(Boolean).join(' · ') : '';
+  const missing = signs.filter((s) => !s.video && s.type !== 'fingeralphabet');
+  const someVideos = signs.some((s) => s.video);
+  const showMimik = sentences.some((s) => s.mimik);
+
+  return (
+    <View style={styles.root}>
+      <UserBubble text={result.original} />
+
+      <View style={styles.block}>
+        <SignStage player={player} signs={signs} index={index} playing={playing} hasVideo={hasVideo} onToggle={toggle} />
+
+        {/* Fixed height so the controls do not jump between signs. */}
+        <View style={styles.credit}>
+          {video && credit ? (
+            <Text
+              numberOfLines={1}
+              accessibilityRole={video.sourceUrl ? 'link' : undefined}
+              onPress={video.sourceUrl ? () => Linking.openURL(video.sourceUrl as string) : undefined}
+              style={[Type.caption, { color: colors.muted }]}
+            >
+              {credit}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={styles.controls}>
+          <IconButton icon={RotateCcw} label="Von vorn" onPress={restart} />
+          <IconButton
+            icon={playing ? Pause : Play}
+            label={playing ? 'Pausieren' : 'Abspielen'}
+            variant="solid"
+            onPress={toggle}
+          />
+          <IconButton icon={Repeat} label="Schleife" active={loop} onPress={() => setLoop((v) => !v)} />
+          <View style={styles.spacer} />
+          <SegmentedControl options={SPEEDS} value={speed} onChange={setSpeed} label="Tempo" />
+        </View>
+      </View>
+
+      {settings.showGloss && (
+        <Text style={styles.glossLine} accessibilityLabel={`Glossen: ${result.signs.map((s) => s.gloss).join(' ')}`}>
+          {signs.map((sign, i) => (
+            <Text key={sign.id}>
+              <Text
+                onPress={() => jump(i)}
+                style={[
+                  Type.gloss,
+                  styles.glossWord,
+                  i === index
+                    ? { backgroundColor: colors.marker, color: colors.markerText }
+                    : { color: colors.text },
+                ]}
+              >
+                {` ${sign.gloss} `}
+              </Text>
+              <Text style={Type.gloss}> </Text>
+            </Text>
+          ))}
+        </Text>
+      )}
+
+      {showMimik && (
+        <AppText variant="small" tone="muted">
+          Mimik: {sentences[current.sentenceIndex]?.mimik ?? 'keine Angabe'}
+        </AppText>
+      )}
+
+      {someVideos && missing.length > 0 && (
+        <AppText variant="small" tone="muted">
+          Kein Video gefunden für: {missing.map((s) => s.gloss).join(', ')}.
+        </AppText>
+      )}
+
+      {notes.map((note) => (
+        <AppText key={note} variant="small" tone="muted">
+          {note}
+        </AppText>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { gap: Space.xl },
+  block: { gap: Space.sm },
+  credit: { minHeight: 16 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: Space.xs, minHeight: Control.touch },
+  spacer: { flex: 1 },
+  glossLine: { fontFamily: Type.gloss.fontFamily },
+  glossWord: { borderRadius: 3, overflow: 'hidden' },
+});
