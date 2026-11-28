@@ -1,25 +1,72 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import {
+  AtkinsonHyperlegibleNext_400Regular,
+  AtkinsonHyperlegibleNext_500Medium,
+  AtkinsonHyperlegibleNext_600SemiBold,
+  AtkinsonHyperlegibleNext_700Bold,
+} from '@expo-google-fonts/atkinson-hyperlegible-next';
+import { IBMPlexMono_400Regular, IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono';
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, type ReactNode } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
-import '@/src/global.css';
+import { Font } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { HistoryProvider, useHistory } from '@/store/history';
+import { SettingsProvider, useSettings } from '@/store/settings';
+import { TranslationProvider } from '@/store/translation';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    
-    <GluestackUIProvider mode="dark">
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <SafeAreaProvider>
+      <SettingsProvider>
+        <HistoryProvider>
+          <TranslationProvider>
+            <Shell />
+          </TranslationProvider>
+        </HistoryProvider>
+      </SettingsProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function Shell() {
+  const { colors, scheme } = useTheme();
+  const settings = useSettings();
+  const history = useHistory();
+
+  const [fontsLoaded, fontError] = useFonts({
+    [Font.regular]: AtkinsonHyperlegibleNext_400Regular,
+    [Font.medium]: AtkinsonHyperlegibleNext_500Medium,
+    [Font.semibold]: AtkinsonHyperlegibleNext_600SemiBold,
+    [Font.bold]: AtkinsonHyperlegibleNext_700Bold,
+    [Font.mono]: IBMPlexMono_400Regular,
+    [Font.monoMedium]: IBMPlexMono_500Medium,
+  });
+
+  const ready = (fontsLoaded || fontError !== null) && settings.ready && history.ready;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return <Themed dark={scheme === 'dark'} background={colors.background} text={colors.text} line={colors.line} />;
+}
+
+function Themed({ dark, background, text, line }: { dark: boolean; background: string; text: string; line: string }): ReactNode {
+  const base = dark ? DarkTheme : DefaultTheme;
+  const theme = { ...base, colors: { ...base.colors, background, card: background, text, border: line } };
+
+  return (
+    <ThemeProvider value={theme}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }} />
     </ThemeProvider>
-    </GluestackUIProvider>
-  
   );
 }

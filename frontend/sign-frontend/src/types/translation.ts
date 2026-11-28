@@ -1,23 +1,42 @@
-/**
- * Placeholder for the sign output format (image / video / avatar clip ...).
- * The backend contract is not decided yet, so the UI treats it as opaque:
- * only `SignRenderer` ever looks inside it. Replace this type once the
- * sign server's response is known.
- */
-export type SignMedia = Record<string, unknown>;
+/** Kind of gloss, as reported by the DGS backend. */
+export type SignType = 'gebaerde' | 'fingeralphabet' | 'zahl' | 'index' | 'klassifikator';
+
+/** Video for one sign, from the video server (SignDict). */
+export type SignVideo = {
+  url: string;
+  author: string | null;
+  license: string | null;
+  copyright: string | null;
+  /** Page of the video on the source site. */
+  sourceUrl: string | null;
+};
 
 /** One sign in the translated sequence. */
 export type SignItem = {
   id: string;
-  /** DGS gloss, e.g. "MORGEN" */
+  /** DGS gloss, e.g. "MORGEN" or "IX-ich". */
   gloss: string;
-  /** Output for this gloss - optional until the sign server exists. */
-  media?: SignMedia;
+  type: SignType;
+  /** Index into `TranslationResult.sentences`. */
+  sentenceIndex: number;
+  /** Missing when the video server has no clip for this gloss. */
+  video?: SignVideo;
+};
+
+export type SentenceInfo = {
+  original: string;
+  /** Non-manual signals, e.g. "Augenbrauen hoch". */
+  mimik: string | null;
 };
 
 export type TranslationResult = {
-  /** The sentence the user typed. */
-  sentence: string;
-  /** Ordered signs in DGS word order. */
+  id: string;
+  createdAt: number;
+  /** The text the user entered. */
+  original: string;
+  sentences: SentenceInfo[];
+  /** All signs in DGS order, across sentences. */
   signs: SignItem[];
+  /** Remarks from the model or the app, shown below the player. */
+  notes: string[];
 };
