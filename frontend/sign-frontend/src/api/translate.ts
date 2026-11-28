@@ -45,6 +45,8 @@ type VideoEntry = {
   copyright: string | null;
   original_href: string | null;
   author: string | null;
+  trim_start?: number | null;
+  trim_end?: number | null;
 };
 
 type VideoResponse = { dictionary: Record<string, VideoEntry> };
@@ -183,6 +185,8 @@ function toVideo(entry: VideoEntry): SignVideo {
     license: entry.license,
     copyright: entry.copyright,
     sourceUrl: entry.original_href,
+    trimStart: entry.trim_start ?? null,
+    trimEnd: entry.trim_end ?? null,
   };
 }
 

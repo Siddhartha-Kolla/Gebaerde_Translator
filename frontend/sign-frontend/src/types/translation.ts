@@ -9,6 +9,12 @@ export type SignVideo = {
   copyright: string | null;
   /** Page of the video on the source site. */
   sourceUrl: string | null;
+  /**
+   * Part of the clip in which the sign actually happens, in seconds. The rest
+   * is rest pose before and after. Null plays the whole clip.
+   */
+  trimStart: number | null;
+  trimEnd: number | null;
 };
 
 /** One sign in the translated sequence. */

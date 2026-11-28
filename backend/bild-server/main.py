@@ -19,6 +19,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+import trim
+
 app = FastAPI(title="Glossar-zu-Video FastAPI")
 
 app.add_middleware(
@@ -115,7 +117,7 @@ def search_attempts(token: str) -> list[tuple[str, list[str]]]:
     return attempts or [(token, [token])]
 
 
-def video_info(word: str, entry: dict) -> dict:
+def video_info(word: str, entry: dict, schnitt: tuple[float, float] | None = None) -> dict:
     video = entry["currentVideo"]
     return {
         "word": word,
@@ -127,6 +129,9 @@ def video_info(word: str, entry: dict) -> dict:
         "copyright": video.get("copyright"),
         "original_href": video.get("originalHref"),
         "author": (video.get("user") or {}).get("name"),
+        # Zeitraum, in dem wirklich gebärdet wird (Sekunden). None = Video unverändert abspielen.
+        "trim_start": schnitt[0] if schnitt else None,
+        "trim_end": schnitt[1] if schnitt else None,
     }
 
 
@@ -141,7 +146,20 @@ def not_found(word: str) -> dict:
         "copyright": None,
         "original_href": None,
         "author": None,
+        "trim_start": None,
+        "trim_end": None,
     }
+
+
+async def trim_zeiten(client: httpx.AsyncClient, url: str) -> tuple[float, float] | None:
+    """Lädt das Video und sucht den Teil mit Bewegung. Bei Fehlern wird nicht gekürzt."""
+    try:
+        response = await client.get(url, timeout=20.0, follow_redirects=True)
+        response.raise_for_status()
+        return await asyncio.to_thread(trim.analysiere_bytes, response.content)
+    except Exception as exc:
+        print(f"[Schnittzeiten für {url} nicht ermittelt]: {exc}")
+        return None
 
 
 async def search_signdict(client: httpx.AsyncClient, term: str) -> list[dict]:
@@ -161,7 +179,8 @@ async def fetch_video_for_word(client: httpx.AsyncClient, word: str) -> tuple[di
         for term, parts in search_attempts(word):
             entry = pick_entry(await search_signdict(client, term), parts)
             if entry:
-                return video_info(word, entry), True
+                schnitt = await trim_zeiten(client, entry["currentVideo"]["videoUrl"])
+                return video_info(word, entry, schnitt), True
     except Exception as exc:
         print(f"[Fehler bei Wort '{word}']: {exc}")
         return not_found(word), False
@@ -215,6 +234,8 @@ async def get_glossary_videos(payload: GlossarRequest):
                 "copyright": info["copyright"],
                 "original_href": info["original_href"],
                 "author": info["author"],
+                "trim_start": info["trim_start"],
+                "trim_end": info["trim_end"],
             }
         )
 

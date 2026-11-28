@@ -60,3 +60,35 @@ def test_suchversuche_fuer_doppelform():
 def test_kleingeschriebener_eintrag_bevorzugt():
     entries = [entry("Morgen", "http://v/tageszeit.mp4"), entry("morgen", "http://v/zeitangabe.mp4")]
     assert pick_entry(entries, ["MORGEN"])["currentVideo"]["videoUrl"] == "http://v/zeitangabe.mp4"
+
+
+# --- Schnittzeiten (trim.py), mit künstlichen Bildunterschieden ---
+import numpy as np  # noqa: E402
+
+import trim  # noqa: E402
+
+
+def kurve(fps=25, ruhe_vorn=2.0, bewegung=1.5, ruhe_hinten=1.0, rauschen=0.3, hand=2.0):
+    n = lambda s: int(s * fps)
+    return np.concatenate([
+        np.full(n(ruhe_vorn), rauschen), np.full(n(bewegung), hand), np.full(n(ruhe_hinten), rauschen),
+    ]), fps, ruhe_vorn + bewegung + ruhe_hinten
+
+
+def test_ruhepausen_werden_abgeschnitten():
+    diffs, fps, dauer = kurve()
+    start, ende = trim.schnittzeiten(trim.aktive_spanne(diffs, fps), dauer)
+    assert 1.6 <= start <= 1.9   # Bewegung beginnt bei 2.0, minus Sicherheitsrand
+    assert 3.4 <= ende <= 3.8    # Bewegung endet bei 3.5, plus Sicherheitsrand
+
+
+def test_bildrauschen_allein_ergibt_keine_spanne():
+    diffs, fps, dauer = kurve(bewegung=0.0, hand=0.3)
+    assert trim.schnittzeiten(trim.aktive_spanne(diffs, fps), dauer) is None
+
+
+def test_einzelnes_zucken_verschiebt_den_start_nicht():
+    diffs, fps, dauer = kurve()
+    diffs[5] = 3.0  # ein einzelner Ausreißer in der Ruhepose
+    start, _ = trim.schnittzeiten(trim.aktive_spanne(diffs, fps), dauer)
+    assert start > 1.5
