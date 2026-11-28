@@ -2,6 +2,7 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 google-genai>=1.30
 pydantic-settings>=2.4
+python-multipart>=0.0.9   # Datei-Upload für Speech-to-Text
 # nur für Tests
 httpx>=0.27
 pytest>=8.0

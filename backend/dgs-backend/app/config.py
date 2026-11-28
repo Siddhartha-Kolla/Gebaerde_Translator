@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash"
     max_tokens: int = 2048
     max_input_chars: int = 2000
+    # Max. Größe einer Audiodatei für Speech-to-Text (Gemini erlaubt inline bis ~20 MB)
+    max_audio_mb: int = 10
     # Kommagetrennte Liste erlaubter Frontend-Origins, z. B. "http://localhost:3000,http://localhost:5173"
     cors_origins: str = "*"
 
