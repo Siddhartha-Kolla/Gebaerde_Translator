@@ -1,12 +1,12 @@
 import re
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import httpx
 
 app = FastAPI(
     title="Glossar-zu-Video FastAPI",
-    description="Ruft Video-Links für Gebärden von SignDict für das Frontend ab und meldet, wenn ein Wort nicht gefunden wurde.",
+    description="Ruft Gebärdenvideo-Links von SignDict für das Frontend ab und meldet, wenn ein Wort nicht gefunden wurde.",
 )
 
 app.add_middleware(
@@ -40,22 +40,29 @@ query SearchSign($word: String!) {
 
 
 class GlossarRequest(BaseModel):
-    glossary_text: str
+    glossary_text: str = Field(
+        ...,
+        description="Eingabe-Glossar oder Liste von Wörtern in Grundform, getrennt durch Leerzeichen.",
+        examples=["ICH APFEL ESSEN"],
+    )
 
 
 class SignItem(BaseModel):
-    index: int
-    word: str
-    found: bool
-    status: str  # "found" | "not_found" | "error"
-    message: str
-    video_url: str | None = None
-    entry_id: str | None = None
-    matched_text: str | None = None
-    license: str | None = None
-    copyright: str | None = None
-    original_href: str | None = None
-    author: str | None = None
+    index: int = Field(..., description="Positionsnummer des Wortes in der Liste (beginnend bei 0).")
+    word: str = Field(..., description="Ursprüngliches Wort aus der Anfrage.")
+    found: bool = Field(..., description="True, wenn ein gültiger Video-Link gefunden wurde.")
+    status: str = Field(..., description="Suchstatus: 'found', 'not_found' oder 'error'.")
+    message: str = Field(
+        ...,
+        description="Verständliche Meldung für das Frontend (z. B. wenn ein Wort fehlt).",
+    )
+    video_url: str | None = Field(default=None, description="Direkter Link zum Gebärdenvideo.")
+    entry_id: str | None = Field(default=None, description="ID des Eintrags in SignDict.")
+    matched_text: str | None = Field(default=None, description="Gefundener Glossar-Text in SignDict.")
+    license: str | None = Field(default=None, description="Lizenz des Videos.")
+    copyright: str | None = Field(default=None, description="Urheberrechtsangaben.")
+    original_href: str | None = Field(default=None, description="Link zum Originaleintrag auf SignDict.")
+    author: str | None = Field(default=None, description="Name des Autors bzw. der Autorin.")
 
 
 class GlossarResponse(BaseModel):
@@ -122,16 +129,24 @@ async def fetch_video_for_word(client: httpx.AsyncClient, word: str, index: int)
         )
 
 
-@app.get("/")
+@app.get("/", tags=["Health"])
 def root():
     return {"status": "ok", "message": "Glossar-Video FastAPI läuft"}
 
 
-@app.post("/api/glossary-videos", response_model=GlossarResponse)
+@app.post(
+    "/api/glossary-videos",
+    response_model=GlossarResponse,
+    tags=["SignDict Videos"],
+    summary="Video-Links für ein Glossar abrufen",
+    description="Zerlegt den Text in Wörter, sucht Videos auf SignDict und gibt eine geordnete Videoliste sowie ein Wörterbuch zurück.",
+)
 async def get_glossary_videos(payload: GlossarRequest):
     words = extract_words(payload.glossary_text)
 
+    # Wörterbuch: ordnet jedem kleingeschriebenen Wort sein Ergebnisobjekt zu
     vocab_dictionary: dict[str, SignItem] = {}
+    # Geordnete Liste der einzelnen Einträge für die Wiedergabe nacheinander
     videos: list[SignItem] = []
 
     async with httpx.AsyncClient(headers={"User-Agent": "SignLanguageApp/1.0"}) as client:
