@@ -1,5 +1,5 @@
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
@@ -43,6 +43,12 @@ export function LaunchScreen({ ready, onDone }: Props) {
   const [exit] = useState(() => new Animated.Value(0));
   const [minElapsed, setMinElapsed] = useState(false);
 
+  // Keep the latest callback without restarting the exit animation when its identity changes.
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  });
+
   // Keep the yellow segment moving until the exit starts.
   useEffect(() => {
     if (reduceMotion) return;
@@ -75,10 +81,10 @@ export function LaunchScreen({ ready, onDone }: Props) {
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {
-      if (finished) onDone();
+      if (finished) onDoneRef.current();
     });
     return () => animation.stop();
-  }, [ready, minElapsed, reduceMotion, exit, onDone]);
+  }, [ready, minElapsed, reduceMotion, exit]);
 
   const markOpacity = exit.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' });
   const markScale = exit.interpolate({ inputRange: [0, 1], outputRange: [1, reduceMotion ? 1 : 1.12] });
