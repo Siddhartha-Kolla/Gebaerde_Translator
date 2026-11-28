@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import type { TranslateStep } from '@/api/translate';
@@ -11,12 +12,29 @@ const STEP_TEXT: Record<TranslateStep, string> = {
   videos: 'Suche Gebärdenvideos …',
 };
 
+/** After this long the user gets a hint that the server is slow, not stuck. */
+const SLOW_AFTER_MS = 8000;
+
 export function LoadingStatus({ step }: { step: TranslateStep }) {
   const { colors } = useTheme();
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <View style={styles.row} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
-      <ActivityIndicator color={colors.muted} />
-      <AppText tone="muted">{STEP_TEXT[step]}</AppText>
+    <View style={styles.column} accessibilityLiveRegion="polite" accessibilityRole="progressbar">
+      <View style={styles.row}>
+        <ActivityIndicator color={colors.muted} />
+        <AppText tone="muted">{STEP_TEXT[step]}</AppText>
+      </View>
+      {slow && (
+        <AppText variant="small" tone="muted">
+          Das dauert länger als sonst. Die Übersetzung kann bis zu einer Minute brauchen.
+        </AppText>
+      )}
     </View>
   );
 }
@@ -33,6 +51,7 @@ export function ErrorStatus({ message, onRetry }: { message: string; onRetry: ()
 }
 
 const styles = StyleSheet.create({
+  column: { gap: Space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Space.md },
   error: { borderLeftWidth: 3, paddingLeft: Space.lg, gap: Space.sm, alignItems: 'flex-start' },
 });

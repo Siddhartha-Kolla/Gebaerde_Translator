@@ -56,11 +56,15 @@ export async function translateText(
   if (!DGS_URL) return demoTranslate(text, signal);
 
   onStep?.('dgs');
+  if (__DEV__) console.log(`[api] POST ${DGS_URL}/api/v1/uebersetzen`);
+  const startedAt = Date.now();
   const dgs = await postJson<DgsResponse>(
     `${DGS_URL}/api/v1/uebersetzen`,
     { text },
-    { signal, timeoutMs: 45_000 },
+    { signal, timeoutMs: 120_000 },
   );
+
+  if (__DEV__) console.log(`[api] translation received after ${Date.now() - startedAt} ms`);
 
   const sentences: SentenceInfo[] = dgs.saetze.map((s) => ({
     original: s.original,
