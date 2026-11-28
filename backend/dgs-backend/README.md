@@ -69,8 +69,8 @@ Antwort:
       "original": "Morgen gehe ich mit meiner Schwester ins Kino.",
       "glossen": [
         {"glosse": "MORGEN", "typ": "gebaerde"},
-        {"glosse": "IX-ich", "typ": "index"},
-        {"glosse": "POSS-mein", "typ": "index"},
+        {"glosse": "ICH", "typ": "index"},
+        {"glosse": "MEIN", "typ": "index"},
         {"glosse": "SCHWESTER", "typ": "gebaerde"},
         {"glosse": "KINO", "typ": "gebaerde"},
         {"glosse": "GEHEN", "typ": "gebaerde"}
@@ -79,7 +79,7 @@ Antwort:
       "mimik": null
     }
   ],
-  "glossen_text": "MORGEN IX-ich POSS-mein SCHWESTER KINO GEHEN",
+  "glossen_text": "MORGEN ICH MEIN SCHWESTER KINO GEHEN",
   "hinweise": [],
   "modell": "gemini-3.5-flash"
 }

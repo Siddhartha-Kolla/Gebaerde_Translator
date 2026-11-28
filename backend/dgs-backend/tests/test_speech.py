@@ -80,7 +80,7 @@ def test_sprache_uebersetzen():
     data = r.json()
     assert data["transkription"] == TRANSKRIPT
     assert data["original"] == TRANSKRIPT
-    assert data["glossen_text"] == "MORGEN IX-ich POSS-mein SCHWESTER KINO GEHEN"
+    assert data["glossen_text"] == "MORGEN ICH MEIN SCHWESTER KINO GEHEN"
 
 
 def test_falsches_format():

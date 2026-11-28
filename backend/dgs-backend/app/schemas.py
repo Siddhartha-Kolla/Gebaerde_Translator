@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 
 class GlossenTyp(str, Enum):
     gebaerde = "gebaerde"              # normale Gebärde, z. B. HAUS
-    fingeralphabet = "fingeralphabet"  # Name/unbekanntes Wort, z. B. A-N-N-A
+    fingeralphabet = "fingeralphabet"  # ein Buchstabe pro Glosse, z. B. M, A, I
     zahl = "zahl"                      # Zahlgebärde, z. B. 3
-    index = "index"                    # Zeigegebärde / Pronomen, z. B. IX-ich
+    index = "index"                    # Pronomen / Possessiv, z. B. ICH, MEIN
     klassifikator = "klassifikator"    # Klassifikator-/Verlaufsgebärde
 
 

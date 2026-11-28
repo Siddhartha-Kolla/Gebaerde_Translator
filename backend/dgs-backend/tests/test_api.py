@@ -14,8 +14,8 @@ FAKE_ANTWORT = {
             "original": "Morgen gehe ich mit meiner Schwester ins Kino.",
             "glossen": [
                 {"glosse": "MORGEN", "typ": "gebaerde"},
-                {"glosse": "IX-ich", "typ": "index"},
-                {"glosse": "POSS-mein", "typ": "index"},
+                {"glosse": "ICH", "typ": "index"},
+                {"glosse": "MEIN", "typ": "index"},
                 {"glosse": "SCHWESTER", "typ": "gebaerde"},
                 {"glosse": "KINO", "typ": "gebaerde"},
                 {"glosse": "GEHEN", "typ": "gebaerde"},
@@ -48,7 +48,7 @@ def test_uebersetzen():
     r = client.post("/api/v1/uebersetzen", json={"text": "Morgen gehe ich mit meiner Schwester ins Kino."})
     assert r.status_code == 200
     data = r.json()
-    assert data["glossen_text"] == "MORGEN IX-ich POSS-mein SCHWESTER KINO GEHEN"
+    assert data["glossen_text"] == "MORGEN ICH MEIN SCHWESTER KINO GEHEN"
     assert data["saetze"][0]["glossen"][1]["typ"] == "index"
 
 

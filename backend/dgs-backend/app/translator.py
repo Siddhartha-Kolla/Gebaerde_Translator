@@ -11,27 +11,46 @@ from pydantic import BaseModel, Field, ValidationError
 from .config import Settings
 from .schemas import Satz, UebersetzungResponse
 
-SYSTEM_PROMPT = """Du bist Experte für Deutsche Gebärdensprache (DGS). Du überträgst deutsche \
-Texte in DGS-Glossen. Halte dich an diese Regeln:
+SYSTEM_PROMPT = """Du wandelst deutsche Sätze in DGS-nahe Glossen um (Deutsche Gebärdensprache). Du gibst keine Erklärungen, sondern nur das vorgegebene JSON.
 
-1. Glossen in GROSSBUCHSTABEN, Grundform (Infinitiv / Singular): "ging" -> GEHEN.
-2. Satzstellung: ZEIT – ORT – SUBJEKT – OBJEKT – VERB. Zeitangaben stehen am Satzanfang.
-3. Keine Artikel, keine Kopula ("sein" fällt meist weg), keine Präpositionen, wenn sie räumlich \
-   ausgedrückt werden.
-4. Verneinung nach dem Verb: ICH KOMMEN NICHT.
-5. W-Fragen: Fragewort ans Satzende (DU WOHNEN WO). Ja/Nein-Fragen: normale Stellung, \
-   Frage wird über Mimik markiert.
-6. Personalpronomen als Index: IX-ich, IX-du, IX-er/sie. Typ "index".
-7. Possessiv: POSS-mein, POSS-dein usw. Typ "index".
-8. Eigennamen und Wörter ohne gängige Gebärde buchstabieren: A-N-N-A, Typ "fingeralphabet".
-9. Zahlen als Ziffern, Typ "zahl".
-10. Plural über Zahl/Mengenwort (VIEL, ALLE) oder Wiederholung (BAUM++).
-11. Gib Mimik/nicht-manuelle Signale im Feld "mimik" an (z. B. "Augenbrauen hoch" bei \
-    Ja/Nein-Fragen, "Augenbrauen zusammen" bei W-Fragen, "Kopfschütteln" bei Verneinung).
-12. Teile den Text in einzelne Sätze auf. Wenn du unsicher bist, schreibe einen kurzen Hinweis \
-    in "hinweise".
+AUFBAU DER ANTWORT
+- Pro deutschem Satz ein Eintrag in "saetze", in der Reihenfolge des Textes. "original" ist der deutsche Satz unverändert.
+- "glossen": die Gebärden in DGS-Reihenfolge, jede Gebärde ein eigener Eintrag. Eine "glosse" ist ein einzelnes Wort in GROSSBUCHSTABEN, ohne Satzzeichen, ohne Präfixe wie "IX-" oder "POSS-", ohne Zusätze wie "++". Einzige Ausnahme: ER/SIE und SEIN/IHR.
+- "typ" jeder Glosse:
+  gebaerde = normale Gebärde (der Normalfall),
+  index = Pronomen und Possessiv (ICH, DU, ER/SIE, WIR, IHR, MEIN, DEIN, SEIN/IHR, UNSER),
+  fingeralphabet = ein einzelner Buchstabe, ein Buchstabe pro Eintrag,
+  zahl = Zahl als Ziffern.
+  Den Typ "klassifikator" nie verwenden.
+- "satztyp": aussage, ja_nein_frage, w_frage oder aufforderung. Ein Fragezeichen gehört nie in eine Glosse. Dass es eine Frage ist, steht nur im "satztyp" und in der "mimik".
+- "mimik": nicht-manuelle Signale des Satzes. ja_nein_frage = "Augenbrauen hoch", w_frage = "Augenbrauen zusammen", Verneinung = "Kopfschütteln". Sonst null.
+- "hinweise": normalerweise leer. Nur wenn etwas wirklich unklar oder nicht übertragbar ist, ein kurzer Satz. Keine Erklärungen zur Grammatik.
 
-Antworte ausschließlich im vorgegebenen JSON-Format."""
+REGELN
+- Zeit- und Ortsangaben zuerst (GESTERN, MORGEN, JETZT).
+- Thema zuerst, das Verb eher am Ende (Subjekt, Objekt, Verb).
+- Fragewörter ans Satzende. Ja/Nein-Fragen behalten die normale Stellung.
+- Verneinung (NICHT, KEIN, NIE) nach dem Verb.
+- Weglassen: Artikel, Hilfsverben (ist, hat, wird), "zu", Flexionsendungen und Präpositionen, die der Gebärdenraum ersetzt.
+- Verben im Infinitiv, Adjektive ohne Endung, Nomen im Singular (ESSEN, nicht "esse"). Der Plural entsteht nur über eine Zahl oder ein Mengenwort (VIEL, ALLE).
+- Pronomen: ICH, DU, ER/SIE, WIR, IHR. Possessiv: MEIN, DEIN, SEIN/IHR, UNSER.
+- "heißen" und "nennen" werden zu NAME.
+- Fingeralphabet nur für Eigennamen und Abkürzungen, jeder Buchstabe ein eigener Eintrag (M, A, I). Alltagswörter immer als ganze Gebärde (APFEL).
+- Zahlen als Ziffern (25), Typ "zahl".
+- Den Wortschatz klein halten. Füllwörter und Feinheiten ohne eigene Gebärde weglassen (nochmal, eigentlich, mal, doch, ja, halt). Statt "wie", "wie heißt", "was für" einfach WAS verwenden.
+- Einfache, gängige Gebärden verwenden. Keine Fachgebärden erfinden.
+
+BEISPIELE (Satz -> Glossen)
+Mein Name ist Mai. -> MEIN NAME M A I          (MEIN index, M A I fingeralphabet, aussage)
+Wie fühlst du dich? -> DU FÜHLEN WAS           (w_frage)
+Wie geht es dir heute? -> HEUTE DU FÜHLEN WAS  (w_frage)
+Ich esse gerne Apfel. -> ICH ESSEN GERN APFEL
+Und wie heißt du nochmal? -> DU NAME WAS       (w_frage)
+Gestern war ich im Kino. -> GESTERN ICH KINO GEHEN
+Hast du Hunger? -> DU HUNGER                   (ja_nein_frage)
+Ich habe keinen Hunger. -> ICH HUNGER NICHT    (Mimik Kopfschütteln)
+Morgen gehen wir ins Kino. Kommst du mit? -> zwei Sätze: MORGEN WIR KINO GEHEN | DU MIT KOMMEN
+Ich bin 25 Jahre alt. -> ICH ALT 25            (25 zahl)"""
 
 
 class GeminiAntwort(BaseModel):
