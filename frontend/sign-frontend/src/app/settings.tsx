@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { apiConfig } from '@/api/translate';
+import { LogoMark } from '@/components/brand/logo-mark';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -123,6 +124,7 @@ export default function SettingsScreen() {
 
         <Group title="Über die App">
           <View style={styles.about}>
+            <LogoMark width={56} />
             <AppText variant="small" tone="muted">
               Die Übersetzung in DGS entsteht maschinell und kann Fehler enthalten. Sie ersetzt keine professionelle
               Gebärdensprachdolmetschung.

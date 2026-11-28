@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { apiConfig } from '@/api/translate';
+import { Wordmark } from '@/components/brand/wordmark';
 import { Composer } from '@/components/translate/composer';
 import { LoadingView } from '@/components/translate/loading-view';
 import { RecorderBar } from '@/components/translate/recorder-bar';
@@ -44,6 +45,7 @@ export default function TranslateScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title="SignBridge"
+        titleSlot={<Wordmark />}
         left={
           <>
             <IconButton icon={Bookmark} label="Gespeichert" onPress={() => router.push('/saved')} />

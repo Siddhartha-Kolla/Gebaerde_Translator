@@ -1,23 +1,19 @@
+import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet } from 'react-native';
 
+import { arc, handsDark, handsLight, MARK_ASPECT } from '@/components/brand/logo-mark';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 
-// Same proportions as assets/images/splash-icon.png (shown at 150 px width by the native splash),
-// so the hand-over from the native splash to this screen is invisible.
+// Same size as the logo of the native splash (imageWidth in app.json), so the hand-over is invisible.
 const MARK_W = 150;
-const MARK_H = 112.5;
-const RADIUS = 15;
-const PAD = 7.5;
-const GAP = 3;
-const SEG_H = 3;
-const SEGMENTS = 5;
-const SEG_W = (MARK_W - 2 * PAD - GAP * (SEGMENTS - 1)) / SEGMENTS;
-const STEP = SEG_W + GAP;
+const MARK_H = MARK_W / MARK_ASPECT;
 
-const SWEEP_MS = 1500;
+/** The arc dims to this opacity and back while the app loads. */
+const PULSE_LOW = 0.4;
+const PULSE_MS = 700;
 const MIN_VISIBLE_MS = 1800;
 const MIN_VISIBLE_REDUCED_MS = 400;
 const EXIT_MS = 450;
@@ -30,16 +26,15 @@ type Props = {
 };
 
 /**
- * Animated start screen. It takes over from the native splash with the same
- * mark: a stage block with a segmented bar whose yellow segment sweeps across
- * while the app loads. When the app is ready (and the animation has been
- * visible for a moment) the mark lifts and fades, then the background fades
- * out to reveal the app underneath.
+ * Animated start screen. It takes over from the native splash with the same logo: the hands and
+ * the amber arc above them. While the app loads the arc glows slowly, like a bridge being built.
+ * When the app is ready (and the animation has been visible for a moment) the logo lifts and
+ * fades, then the background fades out to reveal the app underneath.
  */
 export function LaunchScreen({ ready, onDone }: Props) {
   const { colors, scheme } = useTheme();
   const reduceMotion = useReducedMotion();
-  const [sweep] = useState(() => new Animated.Value(0));
+  const [pulse] = useState(() => new Animated.Value(1));
   const [exit] = useState(() => new Animated.Value(0));
   const [minElapsed, setMinElapsed] = useState(false);
 
@@ -49,23 +44,27 @@ export function LaunchScreen({ ready, onDone }: Props) {
     onDoneRef.current = onDone;
   });
 
-  // Keep the yellow segment moving until the exit starts.
   useEffect(() => {
     if (reduceMotion) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(sweep, {
-          toValue: SEGMENTS - 1,
-          duration: SWEEP_MS,
-          easing: Easing.inOut(Easing.cubic),
+        Animated.timing(pulse, {
+          toValue: PULSE_LOW,
+          duration: PULSE_MS,
+          easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
-        Animated.timing(sweep, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: PULSE_MS,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [reduceMotion, sweep]);
+  }, [reduceMotion, pulse]);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinElapsed(true), reduceMotion ? MIN_VISIBLE_REDUCED_MS : MIN_VISIBLE_MS);
@@ -74,17 +73,22 @@ export function LaunchScreen({ ready, onDone }: Props) {
 
   useEffect(() => {
     if (!ready || !minElapsed) return;
-    const animation = Animated.timing(exit, {
-      toValue: 1,
-      duration: reduceMotion ? EXIT_REDUCED_MS : EXIT_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    });
+    pulse.stopAnimation();
+    const animation = Animated.parallel([
+      Animated.timing(exit, {
+        toValue: 1,
+        duration: reduceMotion ? EXIT_REDUCED_MS : EXIT_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      // The arc settles at full brightness while the logo leaves.
+      Animated.timing(pulse, { toValue: 1, duration: 200, useNativeDriver: true }),
+    ]);
     animation.start(({ finished }) => {
       if (finished) onDoneRef.current();
     });
     return () => animation.stop();
-  }, [ready, minElapsed, reduceMotion, exit]);
+  }, [ready, minElapsed, reduceMotion, exit, pulse]);
 
   const markOpacity = exit.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' });
   const markScale = exit.interpolate({ inputRange: [0, 1], outputRange: [1, reduceMotion ? 1 : 1.12] });
@@ -99,25 +103,11 @@ export function LaunchScreen({ ready, onDone }: Props) {
       // Hide the native splash once this screen is on screen, so there is no gap.
       onLayout={() => SplashScreen.hideAsync().catch(() => {})}
     >
-      <Animated.View
-        style={[
-          styles.mark,
-          { backgroundColor: scheme === 'dark' ? '#2F4D4C' : '#28403F' },
-          { opacity: markOpacity, transform: [{ scale: markScale }] },
-        ]}
-      >
-        <View style={styles.segments}>
-          {Array.from({ length: SEGMENTS }, (_, i) => (
-            <View key={i} style={styles.segment} />
-          ))}
-          <Animated.View
-            style={[
-              styles.segment,
-              styles.marker,
-              { backgroundColor: colors.marker, transform: [{ translateX: Animated.multiply(sweep, STEP) }] },
-            ]}
-          />
-        </View>
+      <Animated.View style={[styles.mark, { opacity: markOpacity, transform: [{ scale: markScale }] }]}>
+        <Image source={scheme === 'dark' ? handsDark : handsLight} contentFit="contain" style={styles.layer} />
+        <Animated.View style={[styles.layer, styles.overlay, { opacity: pulse }]}>
+          <Image source={arc} contentFit="contain" style={styles.layer} />
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   );
@@ -130,24 +120,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mark: {
-    width: MARK_W,
-    height: MARK_H,
-    borderRadius: RADIUS,
-    overflow: 'hidden',
-  },
-  segments: {
-    position: 'absolute',
-    left: PAD,
-    bottom: PAD,
-    flexDirection: 'row',
-    gap: GAP,
-  },
-  segment: {
-    width: SEG_W,
-    height: SEG_H,
-    borderRadius: 1,
-    backgroundColor: 'rgba(255,255,255,0.28)',
-  },
-  marker: { position: 'absolute', left: 0, top: 0 },
+  mark: { width: MARK_W, height: MARK_H },
+  layer: { width: MARK_W, height: MARK_H },
+  overlay: { position: 'absolute', left: 0, top: 0 },
 });
