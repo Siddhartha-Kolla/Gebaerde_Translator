@@ -4,6 +4,8 @@ Gemini wird über ein JSON-Schema gezwungen, strukturiertes JSON zu liefern.
 Dadurch muss kein Freitext geparst werden und die Antwort hat immer das
 gleiche Format.
 """
+import hashlib
+
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, Field, ValidationError
@@ -68,6 +70,10 @@ Hier darf man nicht rauchen. -> HIER RAUCHEN DÜRFEN NICHT
 Ich habe das Buch gelesen. -> BUCH ICH LESEN FERTIG
 Wenn es regnet, bleibe ich zu Hause. -> WENN REGEN DANN ICH ZUHAUSE BLEIBEN
 Ich komme nicht, weil ich krank bin. -> ICH KRANK DESHALB ICH KOMMEN NICHT"""
+
+
+# Ändert sich der Prompt, ändert sich diese Kennung und der Übersetzungs-Cache wird automatisch ungültig.
+PROMPT_VERSION = hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]
 
 
 class GeminiAntwort(BaseModel):

@@ -6,10 +6,16 @@ services:
     env_file: ./dgs-backend/.env
     ports:
       - "${DGS_PORT:-8000}:8000"
+    volumes:
+      - dgs-data:/app/data
     restart: unless-stopped
 
   bild-server:
     build: ./bild-server
+    env_file: ./dgs-backend/.env   # gleiche Einstellungen: APP_TOKEN, TRUST_PROXY_HEADERS
     ports:
       - "${VIDEO_PORT:-8001}:8001"
     restart: unless-stopped
+
+volumes:
+  dgs-data:

@@ -11,11 +11,14 @@ und liefert pro Glosse ein Video. Eine Glosse ist ein Token ohne Leerzeichen:
 Start:  uvicorn main:app --host 0.0.0.0 --port 8001
 """
 import asyncio
+import hmac
+import os
 import re
 import time
+from collections import defaultdict, deque
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -59,6 +62,38 @@ SATZZEICHEN = ".,!?;:„“\"'()–—"
 # Alte Schreibweisen aus früheren Prompt-Versionen bleiben lesbar.
 ALTES_PRAEFIX = re.compile(r"^(?:IX|POSS)-", re.IGNORECASE)  # IX-ich -> ich
 ALT_BUCHSTABIERT = re.compile(r"^(?:[A-ZÄÖÜ]-){2,}[A-ZÄÖÜ]$")  # A-N-N-A -> A N N A
+
+
+# Zugriffsschutz, gleiche Einstellungen wie im dgs-backend (gemeinsame .env in docker-compose).
+APP_TOKEN = os.environ.get("APP_TOKEN", "")
+RATE_LIMIT_PER_MINUTE = int(os.environ.get("RATE_LIMIT_PER_MINUTE_VIDEO", "60"))
+TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "false").lower() in ("1", "true", "yes")
+_anfragen: dict[str, deque[float]] = defaultdict(deque)
+
+
+def require_app_token(request: Request) -> None:
+    """Prüft X-App-Token. Ist APP_TOKEN leer, ist der Schutz aus (nur für lokale Entwicklung)."""
+    if APP_TOKEN and not hmac.compare_digest(request.headers.get("X-App-Token", "").encode(), APP_TOKEN.encode()):
+        raise HTTPException(401, "Ungültiges oder fehlendes App-Token.")
+
+
+def begrenze(request: Request) -> None:
+    """Höchstens RATE_LIMIT_PER_MINUTE Anfragen pro Absender und Minute. 0 = unbegrenzt."""
+    if RATE_LIMIT_PER_MINUTE <= 0:
+        return
+    absender = request.client.host if request.client else "unbekannt"
+    if TRUST_PROXY_HEADERS:
+        for header in ("CF-Connecting-IP", "X-Forwarded-For"):
+            if request.headers.get(header):
+                absender = request.headers[header].split(",")[0].strip()
+                break
+    jetzt = time.monotonic()
+    zeiten = _anfragen[absender]
+    while zeiten and jetzt - zeiten[0] > 60:
+        zeiten.popleft()
+    if len(zeiten) >= RATE_LIMIT_PER_MINUTE:
+        raise HTTPException(429, "Zu viele Anfragen. Bitte kurz warten.", headers={"Retry-After": "30"})
+    zeiten.append(jetzt)
 
 
 class GlossarRequest(BaseModel):
@@ -224,7 +259,7 @@ def root():
     return {"status": "ok", "message": "Glossar-Video FastAPI läuft"}
 
 
-@app.post("/api/glossary-videos")
+@app.post("/api/glossary-videos", dependencies=[Depends(require_app_token), Depends(begrenze)])
 async def get_glossary_videos(payload: GlossarRequest):
     words = tokenize(payload.glossary_text)
     unique = list({w.lower(): w for w in reversed(words)}.values())[::-1]

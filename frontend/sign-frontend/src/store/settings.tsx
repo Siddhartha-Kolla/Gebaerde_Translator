@@ -8,12 +8,14 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type Settings = {
   speed: Speed;
+  /** Keep the videos of favourites on the device. */
+  offlineFavorites: boolean;
   loop: boolean;
   showGloss: boolean;
   theme: ThemePreference;
 };
 
-const DEFAULTS: Settings = { speed: 1, loop: false, showGloss: true, theme: 'system' };
+const DEFAULTS: Settings = { offlineFavorites: true, speed: 1, loop: false, showGloss: true, theme: 'system' };
 const KEY = 'settings:v1';
 
 type SettingsContextValue = {

@@ -13,6 +13,17 @@ class Settings(BaseSettings):
     max_input_chars: int = 2000
     # Max. Größe einer Audiodatei für Speech-to-Text (Gemini erlaubt inline bis ~20 MB)
     max_audio_mb: int = 10
+    # Zugriffsschutz. Leerer APP_TOKEN = kein Schutz (nur lokal sinnvoll).
+    app_token: str = ""
+    # Schaltet GET /api/v1/feedback frei. Leer = die Rückmeldungen sind nicht abrufbar.
+    admin_token: str = ""
+    # Anfragen, die Gemini aufrufen, pro Absender. 0 = unbegrenzt.
+    rate_limit_per_minute: int = 20
+    rate_limit_per_day: int = 400
+    # Hinter Proxy oder Tunnel (z. B. Cloudflare) die echte Adresse aus den Headern lesen.
+    trust_proxy_headers: bool = False
+    # Ordner für Cache und Rückmeldungen (SQLite).
+    data_dir: str = "data"
     # Kommagetrennte Liste erlaubter Frontend-Origins, z. B. "http://localhost:3000,http://localhost:5173"
     cors_origins: str = "*"
 

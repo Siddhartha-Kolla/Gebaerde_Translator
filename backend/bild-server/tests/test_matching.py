@@ -116,3 +116,37 @@ def test_nicht_buchstabierbar():
     assert buchstabier_zeichen("M") is None        # ein Zeichen, nichts zu buchstabieren
     assert buchstabier_zeichen("A" * 16) is None   # zu lang
     assert buchstabier_zeichen("CAFÉ") is None     # Zeichen ohne Clip
+
+
+# --- Zugriffsschutz ---
+import main  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+
+def anfrage(client, **kwargs):
+    # Leerer Text: keine Anfrage an SignDict nötig
+    return client.post("/api/glossary-videos", json={"glossary_text": ""}, **kwargs)
+
+
+def test_token_wird_geprueft(monkeypatch):
+    monkeypatch.setattr(main, "APP_TOKEN", "geheim")
+    web = TestClient(main.app)
+    assert anfrage(web).status_code == 401
+    assert anfrage(web, headers={"X-App-Token": "falsch"}).status_code == 401
+    assert anfrage(web, headers={"X-App-Token": "geheim"}).status_code == 200
+
+
+def test_ohne_token_einstellung_ist_alles_offen(monkeypatch):
+    monkeypatch.setattr(main, "APP_TOKEN", "")
+    assert anfrage(TestClient(main.app)).status_code == 200
+
+
+def test_begrenzung_pro_minute(monkeypatch):
+    monkeypatch.setattr(main, "APP_TOKEN", "")
+    monkeypatch.setattr(main, "RATE_LIMIT_PER_MINUTE", 2)
+    main._anfragen.clear()
+    web = TestClient(main.app)
+    assert anfrage(web).status_code == 200
+    assert anfrage(web).status_code == 200
+    assert anfrage(web).status_code == 429
+    main._anfragen.clear()

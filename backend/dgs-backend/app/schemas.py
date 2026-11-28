@@ -45,6 +45,7 @@ class UebersetzungResponse(BaseModel):
     glossen_text: str = Field(..., description="Alle Glossen als ein String, Sätze mit ' | ' getrennt")
     hinweise: list[str] = Field(default_factory=list, description="Anmerkungen der KI, z. B. Unsicherheiten")
     modell: str
+    aus_cache: bool = Field(False, description="True, wenn die Antwort aus dem Cache kam und Gemini nicht gefragt wurde")
 
 
 class TranskriptionResponse(BaseModel):
@@ -59,3 +60,26 @@ class SpracheUebersetzungResponse(UebersetzungResponse):
     Endpunkte (Text und Sprache) gleich behandeln kann.
     """
     transkription: str = Field(..., description="Erkannter deutscher Text aus der Audioaufnahme")
+
+
+class FeedbackRequest(BaseModel):
+    """Rückmeldung: Die Übersetzung stimmt nicht."""
+    original: str = Field(..., min_length=1, max_length=2000, description="Der deutsche Satz")
+    glossen_text: str = Field(..., min_length=1, max_length=4000, description="Die angezeigten Glossen")
+    korrektur: str | None = Field(None, max_length=2000, description="So wäre es richtig (Glossen oder Beschreibung)")
+    kommentar: str | None = Field(None, max_length=1000)
+
+
+class FeedbackResponse(BaseModel):
+    ok: bool = True
+    id: int
+
+
+class FeedbackEintrag(BaseModel):
+    id: int
+    erstellt: float
+    original: str
+    glossen: str
+    korrektur: str | None = None
+    kommentar: str | None = None
+    modell: str | None = None

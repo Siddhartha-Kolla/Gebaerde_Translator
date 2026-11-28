@@ -13,6 +13,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Control, Layout, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useHistory } from '@/store/history';
+import { useOffline } from '@/store/offline';
 import { useSettings, type Speed, type ThemePreference } from '@/store/settings';
 
 const SPEEDS = [
@@ -31,6 +32,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { settings, set } = useSettings();
   const { entries, clear } = useHistory();
+  const offline = useOffline();
   const [confirmClear, setConfirmClear] = useState(false);
 
   return (
@@ -56,6 +58,19 @@ export default function SettingsScreen() {
           </Row>
           <Row label="Glossenzeile" hint="Zeigt die DGS-Wörter unter dem Video.">
             <Toggle value={settings.showGloss} onChange={(v) => set('showGloss', v)} label="Glossenzeile anzeigen" />
+          </Row>
+        </Group>
+
+        <Group title="Offline">
+          <Row
+            label="Favoriten offline speichern"
+            hint={offlineHint(offline.stats.count, offline.stats.bytes, offline.stats.failed, offline.syncing, settings.offlineFavorites)}
+          >
+            <Toggle
+              value={settings.offlineFavorites}
+              onChange={(v) => set('offlineFavorites', v)}
+              label="Favoriten offline speichern"
+            />
           </Row>
         </Group>
 
@@ -123,6 +138,14 @@ export default function SettingsScreen() {
       </ScrollView>
     </View>
   );
+}
+
+function offlineHint(count: number, bytes: number, failed: number, syncing: boolean, enabled: boolean): string {
+  if (!enabled) return 'Die Videos der Favoriten werden nicht auf dem Gerät gespeichert.';
+  if (syncing) return 'Videos werden geladen …';
+  const size = bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const stored = count === 0 ? 'Noch keine Videos gespeichert.' : `${count} ${count === 1 ? 'Video' : 'Videos'} gespeichert (${size}).`;
+  return failed > 0 ? `${stored} ${failed} ließen sich nicht laden und werden später erneut versucht.` : `${stored} Favoriten laufen auch ohne Internet.`;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

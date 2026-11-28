@@ -2,6 +2,7 @@ import { Pause, Play, Repeat, RotateCcw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
+import { apiConfig } from '@/api/translate';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
@@ -11,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useSettings, type Speed } from '@/store/settings';
 import type { TranslationResult } from '@/types/translation';
 
+import { FeedbackForm } from './feedback-form';
 import { SignStage } from './sign-stage';
 import { UserBubble } from './user-bubble';
 
@@ -28,7 +30,7 @@ export function ResultView({ result }: { result: TranslationResult }) {
   const [loop, setLoop] = useState(settings.loop);
   const { signs, sentences, notes } = result;
 
-  const { player, index, current, playing, hasVideo, toggle, restart, jump } = useSignPlayer(signs, speed, loop);
+  const { players, active, index, current, playing, hasVideo, toggle, restart, jump } = useSignPlayer(signs, speed, loop);
 
   if (signs.length === 0) {
     return (
@@ -52,7 +54,7 @@ export function ResultView({ result }: { result: TranslationResult }) {
       <UserBubble text={result.original} />
 
       <View style={styles.block}>
-        <SignStage player={player} signs={signs} index={index} playing={playing} hasVideo={hasVideo} onToggle={toggle} />
+        <SignStage players={players} active={active} signs={signs} index={index} playing={playing} hasVideo={hasVideo} onToggle={toggle} />
 
         {/* Fixed height so the controls do not jump between signs. */}
         <View style={styles.credit}>
@@ -122,6 +124,8 @@ export function ResultView({ result }: { result: TranslationResult }) {
           Buchstabiert: {spelled.join(', ')}.
         </AppText>
       )}
+
+      {apiConfig.dgsUrl !== null && <FeedbackForm result={result} />}
 
       {notes.map((note) => (
         <AppText key={note} variant="small" tone="muted">

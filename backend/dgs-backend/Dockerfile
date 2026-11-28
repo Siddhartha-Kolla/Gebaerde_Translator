@@ -13,7 +13,8 @@ RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --create-home appuser
+# Cache und Rückmeldungen liegen in /app/data (in docker-compose als Volume, damit sie Neustarts überleben).
+RUN useradd --create-home appuser && mkdir /app/data && chown appuser /app/data
 USER appuser
 
 EXPOSE 8000

@@ -10,6 +10,8 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Control, Layout, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useHistory, type HistoryEntry } from '@/store/history';
+import { useOffline, videoUrlsOf } from '@/store/offline';
+import { useSettings } from '@/store/settings';
 import { useTranslation } from '@/store/translation';
 
 type Tab = 'history' | 'favorites';
@@ -23,6 +25,8 @@ export default function SavedScreen() {
   const router = useRouter();
   const { entries, toggleFavorite, remove } = useHistory();
   const { open } = useTranslation();
+  const offline = useOffline();
+  const { settings } = useSettings();
   const [tab, setTab] = useState<Tab>('history');
 
   const list = tab === 'favorites' ? entries.filter((e) => e.favorite) : entries;
@@ -71,6 +75,11 @@ export default function SavedScreen() {
               <AppText variant="glossSmall" tone="muted" numberOfLines={2}>
                 {item.result.signs.map((s) => s.gloss).join(' ')}
               </AppText>
+              {offlineLabel(item, settings.offlineFavorites, offline) && (
+                <AppText variant="caption" tone="muted">
+                  {offlineLabel(item, settings.offlineFavorites, offline)}
+                </AppText>
+              )}
             </Pressable>
             <StarButton
               active={item.favorite}
@@ -83,6 +92,17 @@ export default function SavedScreen() {
       />
     </View>
   );
+}
+
+/** Shows whether a favourite can be played without a connection. */
+function offlineLabel(
+  entry: HistoryEntry,
+  enabled: boolean,
+  offline: ReturnType<typeof useOffline>,
+): string | null {
+  if (!enabled || !entry.favorite || videoUrlsOf(entry.result).length === 0) return null;
+  if (offline.isAvailable(entry.result)) return 'Offline verfügbar';
+  return offline.syncing ? 'Wird für offline geladen …' : null;
 }
 
 function StarButton({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {

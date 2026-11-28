@@ -18,8 +18,13 @@ import type {
  */
 const DGS_URL = clean(process.env.EXPO_PUBLIC_DGS_API_URL);
 const VIDEO_URL = clean(process.env.EXPO_PUBLIC_VIDEO_API_URL);
+/**
+ * Shared secret for both backends (APP_TOKEN there). It is part of the app bundle, so it only keeps
+ * bots and casual visitors out. The backend limits requests per sender on top of that.
+ */
+const APP_TOKEN = process.env.EXPO_PUBLIC_APP_TOKEN?.trim() || null;
 
-export const apiConfig = { dgsUrl: DGS_URL, videoUrl: VIDEO_URL } as const;
+export const apiConfig = { dgsUrl: DGS_URL, videoUrl: VIDEO_URL, hasToken: APP_TOKEN !== null } as const;
 
 /** Server limit, see MAX_INPUT_CHARS in the backend. */
 export const MAX_INPUT_CHARS = 2000;
@@ -119,6 +124,7 @@ export async function transcribeAudio(fileUri: string, signal?: AbortSignal): Pr
     result = await withAbortAndTimeout(
       uploadAsync(url, fileUri, {
         httpMethod: 'POST',
+        headers: authHeaders(url),
         uploadType: FileSystemUploadType.MULTIPART,
         fieldName: 'audio',
         mimeType: 'audio/mp4',
@@ -157,6 +163,24 @@ function withAbortAndTimeout<T>(task: Promise<T>, signal: AbortSignal | undefine
       signal?.removeEventListener('abort', onAbort);
     });
   });
+}
+
+/** Tell the backend that a translation is wrong. Optionally with the correct glosses. */
+export async function sendFeedback(
+  input: { original: string; glossen: string; korrektur?: string; kommentar?: string },
+  signal?: AbortSignal,
+): Promise<void> {
+  if (!DGS_URL) throw new ApiError('Rückmeldungen brauchen den Server.');
+  await postJson(
+    `${DGS_URL}/api/v1/feedback`,
+    {
+      original: input.original,
+      glossen_text: input.glossen,
+      korrektur: input.korrektur?.trim() || undefined,
+      kommentar: input.kommentar?.trim() || undefined,
+    },
+    { signal, timeoutMs: 20_000 },
+  );
 }
 
 /** Look up a clip for every gloss that can have one and attach it. */
@@ -241,7 +265,7 @@ function postJson<T>(
   body: unknown,
   options: { signal?: AbortSignal; timeoutMs: number },
 ): Promise<T> {
-  return post<T>(url, JSON.stringify(body), { 'Content-Type': 'application/json' }, options);
+  return post<T>(url, JSON.stringify(body), { 'Content-Type': 'application/json', ...authHeaders(url) }, options);
 }
 
 async function post<T>(
@@ -301,11 +325,19 @@ function detailOf(body: string): string {
 }
 
 function messageFor(status: number, detail: string): string {
+  if (status === 401) return 'Diese App ist für den Server nicht freigeschaltet. Prüfe EXPO_PUBLIC_APP_TOKEN.';
+  if (status === 429) return detail || 'Zu viele Anfragen. Bitte kurz warten.';
   if (status === 415) return detail || 'Dieses Audioformat wird nicht unterstützt.';
   if (status === 413) return detail || `Der Text ist zu lang (höchstens ${MAX_INPUT_CHARS} Zeichen).`;
   if (status === 422) return detail || 'Dieser Text kann nicht übersetzt werden.';
   if (status === 502) return detail || 'Die Übersetzung ist gerade nicht verfügbar.';
   return detail || `Der Server meldet einen Fehler (${status}).`;
+}
+
+/** The token is only sent to our own two backends, never to other hosts. */
+function authHeaders(url: string): Record<string, string> {
+  const ours = (DGS_URL && url.startsWith(DGS_URL)) || (VIDEO_URL && url.startsWith(VIDEO_URL));
+  return APP_TOKEN && ours ? { 'X-App-Token': APP_TOKEN } : {};
 }
 
 function clean(url: string | undefined): string | null {

@@ -16,6 +16,7 @@ import { LaunchScreen } from '@/components/launch-screen';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HistoryProvider, useHistory } from '@/store/history';
+import { OfflineProvider } from '@/store/offline';
 import { SettingsProvider, useSettings } from '@/store/settings';
 import { TranslationProvider } from '@/store/translation';
 
@@ -26,9 +27,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SettingsProvider>
         <HistoryProvider>
-          <TranslationProvider>
-            <Shell />
-          </TranslationProvider>
+          <OfflineProvider>
+            <TranslationProvider>
+              <Shell />
+            </TranslationProvider>
+          </OfflineProvider>
         </HistoryProvider>
       </SettingsProvider>
     </SafeAreaProvider>

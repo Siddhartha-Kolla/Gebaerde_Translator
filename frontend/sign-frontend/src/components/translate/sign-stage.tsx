@@ -9,7 +9,9 @@ import { useTheme } from '@/hooks/use-theme';
 import type { SignItem } from '@/types/translation';
 
 type Props = {
-  player: VideoPlayer;
+  /** Two players take turns, so the next clip is ready before the current one ends. */
+  players: readonly [VideoPlayer, VideoPlayer];
+  active: 0 | 1;
   signs: SignItem[];
   index: number;
   playing: boolean;
@@ -23,17 +25,27 @@ type Props = {
  * when there is no clip. A segmented bar at the bottom has one segment per
  * sign, the current one in the marker colour.
  */
-export function SignStage({ player, signs, index, playing, hasVideo, onToggle }: Props) {
+export function SignStage({ players, active, signs, index, playing, hasVideo, onToggle }: Props) {
   const { colors } = useTheme();
   const sign = signs[index];
   const reason = fallbackReason(sign);
 
   return (
     <View style={[styles.stage, { backgroundColor: colors.stage }]}>
-      {hasVideo ? (
-        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
-      ) : (
-        <View style={styles.fallback}>
+      {/* Both players stay mounted. The one that is not playing is hidden but already holds the next clip. */}
+      {players.map((player, slot) => (
+        <VideoView
+          key={slot}
+          player={player}
+          style={[StyleSheet.absoluteFill, { opacity: slot === active ? 1 : 0 }]}
+          contentFit="contain"
+          nativeControls={false}
+          surfaceType="textureView"
+        />
+      ))}
+
+      {!hasVideo && (
+        <View style={[styles.fallback, { backgroundColor: colors.stage }]}>
           <AppText variant="glossStage" style={[styles.fallbackGloss, { color: colors.stageText }]}>
             {sign.gloss}
           </AppText>
