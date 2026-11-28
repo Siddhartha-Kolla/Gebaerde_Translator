@@ -187,18 +187,12 @@ function toVideo(entry: VideoEntry): SignVideo {
 }
 
 /**
- * The video server splits its input at spaces and hyphens, so every gloss is
- * reduced to one plain word. Pointing signs (IX-ich, POSS-mein) are looked up
- * by the word after the prefix. Fingerspelling has no clip and is shown as
- * letters instead.
+ * The video server takes the glosses as they are, one token per sign: KINO,
+ * ICH, ER/SIE, a single letter (M A I) or a number. It matches pronoun pairs
+ * and letters itself, so nothing is rewritten here except stray punctuation.
  */
 function videoQuery(sign: SignItem): string | null {
-  if (sign.type === 'fingeralphabet') return null;
-  let word = sign.gloss.trim();
-  if (sign.type === 'index') {
-    word = word.replace(/^(IX|POSS)-/i, '').split('/')[0];
-  }
-  word = word.replace(/[^\p{L}\p{N}]/gu, '');
+  const word = sign.gloss.replace(/[.,!?;:„“"'()]/g, '').trim().split(/\s+/)[0];
   return word || null;
 }
 

@@ -1,13 +1,25 @@
+"""Glossen -> Gebärdenvideos (SignDict).
+
+Nimmt die Glossen aus dem dgs-backend entgegen (z. B. "MORGEN ICH ER/SIE M A I 25")
+und liefert pro Glosse ein Video. Eine Glosse ist ein Token ohne Leerzeichen:
+
+- normale Gebärden und Pronomen: KINO, ICH, MEIN
+- Doppelformen mit Schrägstrich: ER/SIE, SEIN/IHR
+- Fingeralphabet: ein Buchstabe pro Token (M A I)
+- Zahlen: 25
+
+Start:  uvicorn main:app --host 0.0.0.0 --port 8001
+"""
+import asyncio
 import re
+import time
+
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-import httpx
+from pydantic import BaseModel
 
-app = FastAPI(
-    title="Glossar-zu-Video FastAPI",
-    description="Ruft Gebärdenvideo-Links von SignDict für das Frontend ab und meldet, wenn ein Wort nicht gefunden wurde.",
-)
+app = FastAPI(title="Glossar-zu-Video FastAPI")
 
 app.add_middleware(
     CORSMiddleware,
@@ -38,129 +50,177 @@ query SearchSign($word: String!) {
 }
 """
 
+MAX_PARALLEL_REQUESTS = 6
+CACHE_SECONDS = 3600
+SATZZEICHEN = ".,!?;:„“\"'()–—"
+
+# Alte Schreibweisen aus früheren Prompt-Versionen bleiben lesbar.
+ALTES_PRAEFIX = re.compile(r"^(?:IX|POSS)-", re.IGNORECASE)  # IX-ich -> ich
+ALT_BUCHSTABIERT = re.compile(r"^(?:[A-ZÄÖÜ]-){2,}[A-ZÄÖÜ]$")  # A-N-N-A -> A N N A
+
 
 class GlossarRequest(BaseModel):
-    glossary_text: str = Field(
-        ...,
-        description="Eingabe-Glossar oder Liste von Wörtern in Grundform, getrennt durch Leerzeichen.",
-        examples=["ICH APFEL ESSEN"],
-    )
-
-
-class SignItem(BaseModel):
-    index: int = Field(..., description="Positionsnummer des Wortes in der Liste (beginnend bei 0).")
-    word: str = Field(..., description="Ursprüngliches Wort aus der Anfrage.")
-    found: bool = Field(..., description="True, wenn ein gültiger Video-Link gefunden wurde.")
-    status: str = Field(..., description="Suchstatus: 'found', 'not_found' oder 'error'.")
-    message: str = Field(
-        ...,
-        description="Verständliche Meldung für das Frontend (z. B. wenn ein Wort fehlt).",
-    )
-    video_url: str | None = Field(default=None, description="Direkter Link zum Gebärdenvideo.")
-    entry_id: str | None = Field(default=None, description="ID des Eintrags in SignDict.")
-    matched_text: str | None = Field(default=None, description="Gefundener Glossar-Text in SignDict.")
-    license: str | None = Field(default=None, description="Lizenz des Videos.")
-    copyright: str | None = Field(default=None, description="Urheberrechtsangaben.")
-    original_href: str | None = Field(default=None, description="Link zum Originaleintrag auf SignDict.")
-    author: str | None = Field(default=None, description="Name des Autors bzw. der Autorin.")
-
-
-class GlossarResponse(BaseModel):
     glossary_text: str
-    words: list[str]
-    dictionary: dict[str, SignItem]
-    videos: list[SignItem]
 
 
-def extract_words(glossary_text: str) -> list[str]:
-    """Zerlegt den Text in einzelne Wörter ohne Satzzeichen."""
-    cleaned = re.sub(r"[.,!?;:„“\"'()/\\\-–—]", " ", glossary_text.strip())
-    return [word for word in cleaned.split() if word]
+def tokenize(glossary_text: str) -> list[str]:
+    """Zerlegt den Glossen-Text in Token. Getrennt wird nur an Leerzeichen,
+    damit ER/SIE, SEIN/IHR und Bindestrich-Wörter ein Token bleiben."""
+    tokens: list[str] = []
+    for raw in glossary_text.split():
+        token = raw.strip(SATZZEICHEN)
+        if not token:
+            continue
+        if ALT_BUCHSTABIERT.match(token.upper()):
+            tokens.extend(token.split("-"))
+            continue
+        token = ALTES_PRAEFIX.sub("", token)
+        if token:
+            tokens.append(token)
+    return tokens
 
 
-async def fetch_video_for_word(client: httpx.AsyncClient, word: str, index: int) -> SignItem:
-    """Sucht das passende Video über die SignDict GraphQL-API und bereitet die Antwort für das Frontend auf."""
+def variants(text: str) -> set[str]:
+    """SignDict schreibt Mehrfachbelegungen so: 'er, sie, es' oder 'sein, ihr'."""
+    return {v.strip().casefold() for v in re.split(r"[,;]", text) if v.strip()}
+
+
+def pick_entry(entries: list[dict], parts: list[str]) -> dict | None:
+    """Wählt den Eintrag, dessen Text genau zur Glosse passt.
+
+    Die SignDict-Suche liefert auch ähnliche Wörter (zu "er" kommt zuerst "Erbse"),
+    deshalb wird nie blind der erste Treffer genommen. Passt nichts genau, gibt es
+    lieber kein Video als ein falsches."""
+    wanted = {p.casefold() for p in parts}
+    matches = [
+        e
+        for e in entries
+        if (e.get("currentVideo") or {}).get("videoUrl") and wanted <= variants(e.get("text") or "")
+    ]
+    # Gibt es "Morgen" (Tageszeit) und "morgen" (Zeitangabe), gewinnt die kleingeschriebene
+    # Form: Glossen sind meist Verben, Pronomen und Zeitangaben, nur selten Nomen.
+    matches.sort(key=lambda e: (e.get("text") or "") != (e.get("text") or "").lower())
+    return matches[0] if matches else None
+
+
+def search_attempts(token: str) -> list[tuple[str, list[str]]]:
+    """Suchbegriff und Teile, die der Treffer enthalten muss, in Reihenfolge der Versuche.
+
+    ER/SIE: erst die Doppelform ('er, sie, es'), dann ER, dann SIE."""
+    parts = [p for p in token.split("/") if p]
+    attempts: list[tuple[str, list[str]]] = []
+    if len(parts) > 1:
+        attempts.append((token, parts))
+    attempts.extend((p, [p]) for p in parts)
+    return attempts or [(token, [token])]
+
+
+def video_info(word: str, entry: dict) -> dict:
+    video = entry["currentVideo"]
+    return {
+        "word": word,
+        "found": True,
+        "video_url": video.get("videoUrl"),
+        "entry_id": entry.get("id"),
+        "matched_text": entry.get("text"),
+        "license": video.get("license"),
+        "copyright": video.get("copyright"),
+        "original_href": video.get("originalHref"),
+        "author": (video.get("user") or {}).get("name"),
+    }
+
+
+def not_found(word: str) -> dict:
+    return {
+        "word": word,
+        "found": False,
+        "video_url": None,
+        "entry_id": None,
+        "matched_text": None,
+        "license": None,
+        "copyright": None,
+        "original_href": None,
+        "author": None,
+    }
+
+
+async def search_signdict(client: httpx.AsyncClient, term: str) -> list[dict]:
+    response = await client.post(
+        SIGNDICT_GRAPHQL_URL,
+        json={"query": SIGNDICT_QUERY, "variables": {"word": term.lower()}},
+        timeout=10.0,
+    )
+    response.raise_for_status()
+    return response.json().get("data", {}).get("search") or []
+
+
+async def fetch_video_for_word(client: httpx.AsyncClient, word: str) -> tuple[dict, bool]:
+    """Sucht das Video zu einer Glosse. Zweiter Wert: False bei Netzwerkfehlern,
+    damit solche Ergebnisse nicht zwischengespeichert werden."""
     try:
-        response = await client.post(
-            SIGNDICT_GRAPHQL_URL,
-            json={"query": SIGNDICT_QUERY, "variables": {"word": word}},
-            timeout=10.0,
-        )
-        response.raise_for_status()
-        payload = response.json()
-        entries = payload.get("data", {}).get("search") or []
-
-        for entry in entries:
-            video = entry.get("currentVideo")
-            if video and video.get("videoUrl"):
-                return SignItem(
-                    index=index,
-                    word=word,
-                    found=True,
-                    status="found",
-                    message="Video gefunden",
-                    video_url=video.get("videoUrl"),
-                    entry_id=entry.get("id"),
-                    matched_text=entry.get("text"),
-                    license=video.get("license"),
-                    copyright=video.get("copyright"),
-                    original_href=video.get("originalHref"),
-                    author=(video.get("user") or {}).get("name"),
-                )
-
-        return SignItem(
-            index=index,
-            word=word,
-            found=False,
-            status="not_found",
-            message=f"Das Wort '{word}' wurde im Wörterbuch nicht gefunden",
-            video_url=None,
-        )
-
+        for term, parts in search_attempts(word):
+            entry = pick_entry(await search_signdict(client, term), parts)
+            if entry:
+                return video_info(word, entry), True
     except Exception as exc:
-        print(f"[Fehler bei der Suche nach '{word}']: {exc}")
-        return SignItem(
-            index=index,
-            word=word,
-            found=False,
-            status="error",
-            message=f"Daten für das Wort '{word}' konnten nicht abgerufen werden",
-            video_url=None,
-        )
+        print(f"[Fehler bei Wort '{word}']: {exc}")
+        return not_found(word), False
+    return not_found(word), True
 
 
-@app.get("/", tags=["Health"])
+_cache: dict[str, tuple[float, dict]] = {}
+
+
+async def cached_video(client: httpx.AsyncClient, word: str, limit: asyncio.Semaphore) -> dict:
+    key = word.casefold()
+    hit = _cache.get(key)
+    if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    async with limit:
+        info, cacheable = await fetch_video_for_word(client, word)
+    if cacheable:
+        _cache[key] = (time.monotonic(), info)
+    return info
+
+
+@app.get("/")
 def root():
     return {"status": "ok", "message": "Glossar-Video FastAPI läuft"}
 
 
-@app.post(
-    "/api/glossary-videos",
-    response_model=GlossarResponse,
-    tags=["SignDict Videos"],
-    summary="Video-Links für ein Glossar abrufen",
-    description="Zerlegt den Text in Wörter, sucht Videos auf SignDict und gibt eine geordnete Videoliste sowie ein Wörterbuch zurück.",
-)
+@app.post("/api/glossary-videos")
 async def get_glossary_videos(payload: GlossarRequest):
-    words = extract_words(payload.glossary_text)
+    words = tokenize(payload.glossary_text)
+    unique = list({w.lower(): w for w in reversed(words)}.values())[::-1]
 
-    # Wörterbuch: ordnet jedem kleingeschriebenen Wort sein Ergebnisobjekt zu
-    vocab_dictionary: dict[str, SignItem] = {}
-    # Geordnete Liste der einzelnen Einträge für die Wiedergabe nacheinander
-    videos: list[SignItem] = []
+    limit = asyncio.Semaphore(MAX_PARALLEL_REQUESTS)
+    async with httpx.AsyncClient() as client:
+        results = await asyncio.gather(*(cached_video(client, w, limit) for w in unique))
 
-    async with httpx.AsyncClient(headers={"User-Agent": "SignLanguageApp/1.0"}) as client:
-        for index, word in enumerate(words):
-            key = word.lower()
-            if key not in vocab_dictionary:
-                vocab_dictionary[key] = await fetch_video_for_word(client, word, index)
+    # Wörterbuch: Glosse (klein geschrieben) -> Video-Objekt
+    vocab_dictionary = {w.lower(): info for w, info in zip(unique, results)}
 
-            base_item = vocab_dictionary[key]
-            videos.append(base_item.model_copy(update={"index": index}))
+    # Geordnete Liste der einzelnen Videos für die Wiedergabe nacheinander
+    videos = []
+    for index, word in enumerate(words):
+        info = vocab_dictionary[word.lower()]
+        videos.append(
+            {
+                "index": index,
+                "word": word,
+                "found": info["found"],
+                "video_url": info["video_url"],
+                "matched_text": info["matched_text"],
+                "license": info["license"],
+                "copyright": info["copyright"],
+                "original_href": info["original_href"],
+                "author": info["author"],
+            }
+        )
 
-    return GlossarResponse(
-        glossary_text=payload.glossary_text,
-        words=words,
-        dictionary=vocab_dictionary,
-        videos=videos,
-    )
+    return {
+        "glossary_text": payload.glossary_text,
+        "words": words,
+        "dictionary": vocab_dictionary,
+        "videos": videos,
+    }
