@@ -45,3 +45,17 @@ class UebersetzungResponse(BaseModel):
     glossen_text: str = Field(..., description="Alle Glossen als ein String, Sätze mit ' | ' getrennt")
     hinweise: list[str] = Field(default_factory=list, description="Anmerkungen der KI, z. B. Unsicherheiten")
     modell: str
+
+
+class TranskriptionResponse(BaseModel):
+    text: str = Field(..., description="Erkannter deutscher Text aus der Audioaufnahme")
+    modell: str
+
+
+class SpracheUebersetzungResponse(UebersetzungResponse):
+    """Wie UebersetzungResponse, plus der erkannte Text aus der Audioaufnahme.
+
+    `original` enthält ebenfalls den erkannten Text, damit das Frontend beide
+    Endpunkte (Text und Sprache) gleich behandeln kann.
+    """
+    transkription: str = Field(..., description="Erkannter deutscher Text aus der Audioaufnahme")
