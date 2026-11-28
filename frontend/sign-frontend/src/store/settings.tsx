@@ -37,7 +37,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   // 'unspecified' hands control back to the system setting.
   useEffect(() => {
-    Appearance.setColorScheme(settings.theme === 'system' ? 'unspecified' : settings.theme);
+    // react-native-web has no setColorScheme, so skip it there.
+    if (typeof Appearance.setColorScheme === 'function') {
+      Appearance.setColorScheme(settings.theme === 'system' ? 'unspecified' : settings.theme);
+    }
   }, [settings.theme]);
 
   const set = useCallback<SettingsContextValue['set']>((key, value) => {
