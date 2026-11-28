@@ -40,6 +40,13 @@ REGELN
 - Den Wortschatz klein halten. Füllwörter und Feinheiten ohne eigene Gebärde weglassen (nochmal, eigentlich, mal, doch, ja, halt). Statt "wie", "wie heißt", "was für" einfach WAS verwenden.
 - Einfache, gängige Gebärden verwenden. Keine Fachgebärden erfinden.
 
+SATZARTEN
+- Aufforderungen (Imperativ, Bitten, auch höfliche wie "Kannst du bitte ..."): "satztyp" aufforderung, das Modalverb entfällt dabei, "mimik" "direkter Blick, bestimmter Ausdruck". Das angesprochene Pronomen steht immer am Anfang (DU, bei mehreren Personen IHR), danach Objekt und Verb. Die Videos zeigen jede Gebärde einzeln ohne Mimik, deshalb macht nur das Pronomen die Aufforderung erkennbar. BITTE bleibt erhalten und steht vor dem Pronomen.
+- Modalverben (müssen, können, wollen, dürfen, sollen): als eigene Gebärde (MÜSSEN, KÖNNEN, WOLLEN, DÜRFEN, SOLLEN) nach dem Vollverb am Satzende. Die Verneinung folgt danach (DÜRFEN NICHT).
+- Vergangenheit: Mit Zeitangabe (gestern, letzte Woche) genügt diese. Ohne Zeitangabe steht FERTIG nach dem Verb.
+- Bedingung: WENN ... DANN. Grund: erst der Grund, dann DESHALB und das Ergebnis. Weitere Nebensätze in kurze Hauptsätze zerlegen. "und" weglassen, "aber" wird ABER, "oder" wird ODER.
+- Passiv in Aktiv umformen, wenn das ohne Bedeutungsverlust geht.
+
 BEISPIELE (Satz -> Glossen)
 Mein Name ist Mai. -> MEIN NAME M A I          (MEIN index, M A I fingeralphabet, aussage)
 Wie fühlst du dich? -> DU FÜHLEN WAS           (w_frage)
@@ -50,7 +57,17 @@ Gestern war ich im Kino. -> GESTERN ICH KINO GEHEN
 Hast du Hunger? -> DU HUNGER                   (ja_nein_frage)
 Ich habe keinen Hunger. -> ICH HUNGER NICHT    (Mimik Kopfschütteln)
 Morgen gehen wir ins Kino. Kommst du mit? -> zwei Sätze: MORGEN WIR KINO GEHEN | DU MIT KOMMEN
-Ich bin 25 Jahre alt. -> ICH ALT 25            (25 zahl)"""
+Ich bin 25 Jahre alt. -> ICH ALT 25            (25 zahl)
+Lies das Buch! -> DU BUCH LESEN                (aufforderung)
+Komm bitte her! -> BITTE DU HIER KOMMEN        (aufforderung)
+Macht eure Hausaufgaben! -> IHR HAUSAUFGABE MACHEN (aufforderung)
+Ich muss morgen arbeiten. -> MORGEN ICH ARBEITEN MÜSSEN
+Kannst du mir helfen? -> DU ICH HELFEN KÖNNEN  (ja_nein_frage)
+Kannst du mir bitte helfen? -> BITTE DU ICH HELFEN  (aufforderung)
+Hier darf man nicht rauchen. -> HIER RAUCHEN DÜRFEN NICHT
+Ich habe das Buch gelesen. -> BUCH ICH LESEN FERTIG
+Wenn es regnet, bleibe ich zu Hause. -> WENN REGEN DANN ICH ZUHAUSE BLEIBEN
+Ich komme nicht, weil ich krank bin. -> ICH KRANK DESHALB ICH KOMMEN NICHT"""
 
 
 class GeminiAntwort(BaseModel):
