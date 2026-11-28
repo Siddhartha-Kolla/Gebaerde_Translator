@@ -11,6 +11,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Control, Layout, Space } from '@/constants/theme';
+import { useBottomSpacing } from '@/hooks/use-bottom-spacing';
 import { useTheme } from '@/hooks/use-theme';
 import { useHistory } from '@/store/history';
 import { useOffline } from '@/store/offline';
@@ -29,6 +30,7 @@ const THEMES = [
 
 export default function SettingsScreen() {
   const { colors } = useTheme();
+  const bottomSpacing = useBottomSpacing(Space.xl);
   const router = useRouter();
   const { settings, set } = useSettings();
   const { entries, clear } = useHistory();
@@ -42,7 +44,7 @@ export default function SettingsScreen() {
         left={<IconButton icon={ChevronLeft} label="Zurück" onPress={() => router.back()} />}
       />
 
-      <ScrollView style={styles.flex} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.flex} contentContainerStyle={[styles.content, { paddingBottom: bottomSpacing }]} showsVerticalScrollIndicator={false}>
         <Group title="Wiedergabe">
           <Row label="Standardtempo" stacked>
             <SegmentedControl

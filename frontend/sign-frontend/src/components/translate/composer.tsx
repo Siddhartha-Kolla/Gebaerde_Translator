@@ -1,25 +1,25 @@
 import { ArrowUp, Mic } from 'lucide-react-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_INPUT_CHARS } from '@/api/translate';
 import { IconButton } from '@/components/ui/icon-button';
 import { Font, Layout, Radius, Space } from '@/constants/theme';
+import { useBottomSpacing } from '@/hooks/use-bottom-spacing';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Outer spacing and the rounded box. Shared by the input and the recorder. */
 export function ComposerFrame({ children, centered }: { children: ReactNode; centered?: boolean }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const bottomSpacing = useBottomSpacing();
   const keyboardVisible = useKeyboardVisible();
 
   return (
     <View
       style={[
         styles.outer,
-        { paddingBottom: keyboardVisible ? Space.sm : Math.max(insets.bottom, Space.md) },
+        { paddingBottom: keyboardVisible ? Space.sm : bottomSpacing },
       ]}
     >
       <View

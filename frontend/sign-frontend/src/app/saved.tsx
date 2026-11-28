@@ -8,6 +8,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Control, Layout, Space } from '@/constants/theme';
+import { useBottomSpacing } from '@/hooks/use-bottom-spacing';
 import { useTheme } from '@/hooks/use-theme';
 import { useHistory, type HistoryEntry } from '@/store/history';
 import { useOffline, videoUrlsOf } from '@/store/offline';
@@ -22,6 +23,7 @@ const TABS = [
 
 export default function SavedScreen() {
   const { colors } = useTheme();
+  const bottomSpacing = useBottomSpacing(Space.xl);
   const router = useRouter();
   const { entries, toggleFavorite, remove } = useHistory();
   const { open } = useTranslation();
@@ -47,7 +49,7 @@ export default function SavedScreen() {
         data={list}
         keyExtractor={(e) => e.result.id}
         style={styles.flex}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomSpacing }]}
         ListHeaderComponent={
           <View style={styles.segment}>
             <SegmentedControl options={TABS} value={tab} onChange={setTab} label="Ansicht" size="md" />
