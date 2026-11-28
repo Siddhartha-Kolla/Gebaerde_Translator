@@ -1,0 +1,15 @@
+# Startet beide Backend-Dienste:  docker compose up --build
+# Vorher einmal:  cp dgs-backend/.env.example dgs-backend/.env  (und den Gemini-Key eintragen)
+services:
+  dgs-backend:
+    build: ./dgs-backend
+    env_file: ./dgs-backend/.env
+    ports:
+      - "${DGS_PORT:-8000}:8000"
+    restart: unless-stopped
+
+  bild-server:
+    build: ./bild-server
+    ports:
+      - "${VIDEO_PORT:-8001}:8001"
+    restart: unless-stopped

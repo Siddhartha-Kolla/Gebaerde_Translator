@@ -2,6 +2,8 @@
 
 Wandelt deutschen Text in Glossen der Deutschen Gebärdensprache (DGS) um.
 
+Schnellstart mit Docker und Überblick über beide Backend-Dienste: [../README.md](../README.md)
+
 ## Setup
 
 ```bash
