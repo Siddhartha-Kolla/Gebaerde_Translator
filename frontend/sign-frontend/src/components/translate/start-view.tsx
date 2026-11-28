@@ -1,9 +1,11 @@
 import { ArrowUpRight } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Control, Layout, Space } from '@/constants/theme';
 import { useKeyboardVisible } from '@/hooks/use-keyboard-visible';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 
 const EXAMPLES = ['Wo ist der Bahnhof?', 'Ich gehe morgen ins Kino.', 'Wie heißt du?'];
@@ -12,9 +14,28 @@ const EXAMPLES = ['Wo ist der Bahnhof?', 'Ich gehe morgen ins Kino.', 'Wie heiß
 export function StartView({ onPick }: { onPick: (sentence: string) => void }) {
   const { colors } = useTheme();
   const keyboardVisible = useKeyboardVisible();
+  const reduceMotion = useReducedMotion();
+
+  // The content settles in once when the screen appears (after launch or "new translation").
+  const [enter] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
+  useEffect(() => {
+    if (reduceMotion) return;
+    Animated.timing(enter, {
+      toValue: 1,
+      duration: 420,
+      delay: 80,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [enter, reduceMotion]);
 
   return (
-    <View style={styles.root}>
+    <Animated.View
+      style={[
+        styles.root,
+        { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] },
+      ]}
+    >
       <View style={styles.center}>
         <AppText variant="display" style={styles.centerText}>
           Was soll ich übersetzen?
@@ -47,7 +68,7 @@ export function StartView({ onPick }: { onPick: (sentence: string) => void }) {
           ))}
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

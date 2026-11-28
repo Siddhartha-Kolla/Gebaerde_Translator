@@ -9,9 +9,10 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { LaunchScreen } from '@/components/launch-screen';
 import { Font } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HistoryProvider, useHistory } from '@/store/history';
@@ -49,17 +50,19 @@ function Shell() {
   });
 
   const ready = (fontsLoaded || fontError !== null) && settings.ready && history.ready;
+  const [launchDone, setLaunchDone] = useState(false);
+  const onLaunchDone = useCallback(() => setLaunchDone(true), []);
 
-  useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
-
-  if (!ready) return null;
-
-  return <Themed dark={scheme === 'dark'} background={colors.background} text={colors.text} line={colors.line} />;
+  // The app mounts as soon as it is ready. The launch screen stays on top until its exit animation ends.
+  return (
+    <>
+      {ready && <Themed dark={scheme === 'dark'} background={colors.background} text={colors.text} line={colors.line} />}
+      {!launchDone && <LaunchScreen ready={ready} onDone={onLaunchDone} />}
+    </>
+  );
 }
 
-function Themed({ dark, background, text, line }: { dark: boolean; background: string; text: string; line: string }): ReactNode {
+function Themed({ dark, background, text, line }: { dark: boolean; background: string; text: string; line: string }) {
   const base = dark ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background, card: background, text, border: line } };
 
