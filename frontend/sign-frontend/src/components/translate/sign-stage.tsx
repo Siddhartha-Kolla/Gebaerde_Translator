@@ -42,7 +42,8 @@ export function SignStage({ players, active, signs, index, playing, hasVideo, on
           <VideoView
             key={slot}
             player={player}
-            style={[StyleSheet.absoluteFill, { opacity: slot === active ? 1 : 0 }]}
+            // width/height: a web <video> keeps its intrinsic size under absoluteFill and would be cropped.
+            style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: slot === active ? 1 : 0 }]}
             contentFit="contain"
             nativeControls={false}
             surfaceType="textureView"

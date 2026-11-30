@@ -42,7 +42,7 @@ export function ClipPlayer({ video, label, hideLabel }: Props) {
         <View style={[StyleSheet.absoluteFill, settings.mirror && styles.mirrored]}>
           <VideoView
             player={player}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
             contentFit="contain"
             nativeControls={false}
             surfaceType="textureView"
