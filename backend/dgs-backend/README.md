@@ -1,115 +1,80 @@
-# Text-zu-DGS Backend (FastAPI + Gemini)
+# Übersetzungs-Server (`dgs-backend`)
 
-Wandelt deutschen Text in Glossen der Deutschen Gebärdensprache (DGS) um.
+FastAPI-Dienst, der deutschen Text und gesprochene Sprache mit Gemini in DGS-Glossen umwandelt. Jeder Satz wird nur einmal übersetzt, danach antwortet ein SQLite-Cache. Docker, Schutz des Servers und Fehlerbehebung stehen in der [Backend-Anleitung](../README.md).
 
-Schnellstart mit Docker und Überblick über beide Backend-Dienste: [../README.md](../README.md)
+## Starten
 
-## Setup
+Python 3.11 oder neuer, dazu ein Gemini-Key von <https://aistudio.google.com>.
 
 ```bash
 python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
+venv\Scripts\activate              # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env              # Gemini-Key von aistudio.google.com eintragen
-uvicorn app.main:app --reload
+cp .env.example .env               # Windows: copy .env.example .env
 ```
 
-Interaktive Doku: http://localhost:8000/docs
+Trage in `.env` den Schlüssel ein (`GEMINI_API_KEY=...`), alle Einstellungen sind in [`.env.example`](.env.example) erklärt. Dann:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Prüfen: <http://localhost:8000/health>. API-Doku: <http://localhost:8000/docs>.
 
 ## Endpunkte
 
-| Methode | Pfad                  | Zweck                     |
-|---------|-----------------------|---------------------------|
-| GET     | `/health`             | Status-Check              |
-| POST    | `/api/v1/uebersetzen` | Text → DGS-Glossen        |
-| POST    | `/api/v1/transkribieren` | Sprache (Audio) → Text |
-| POST    | `/api/v1/sprache-uebersetzen` | Sprache (Audio) → Text → DGS-Glossen |
+Mit gesetztem `APP_TOKEN` verlangen alle außer `/health` den Header `X-App-Token`.
 
-## Speech-to-Text
-
-Die Spracherkennung läuft ebenfalls über Gemini (gleicher API-Key, kein extra Dienst).
-Das Audio wird als `multipart/form-data` im Feld **`audio`** hochgeladen.
-Formate: webm, ogg, wav, mp3, m4a/aac, flac · max. `MAX_AUDIO_MB` (Standard 10 MB).
-
-```bash
-# nur Text erkennen
-curl -X POST http://localhost:8000/api/v1/transkribieren -F "audio=@aufnahme.wav"
-# -> {"text": "Morgen gehe ich mit meiner Schwester ins Kino.", "modell": "..."}
-
-# alles in einem Schritt: Audio -> Text -> Glossen
-curl -X POST http://localhost:8000/api/v1/sprache-uebersetzen -F "audio=@aufnahme.wav"
-```
-
-`/sprache-uebersetzen` liefert genau dasselbe Format wie `/uebersetzen`, plus das Feld
-`transkription` (der erkannte Text). Das Frontend kann also den Rest unverändert weiterverwenden.
-
-Beispiel fürs Frontend (Mikrofon im Browser aufnehmen):
-
-```js
-const blob = new Blob(chunks, { type: "audio/webm" });   // aus MediaRecorder
-const form = new FormData();
-form.append("audio", blob, "aufnahme.webm");
-const res = await fetch("http://localhost:8000/api/v1/sprache-uebersetzen", { method: "POST", body: form });
-const data = await res.json();   // data.transkription, data.saetze, data.glossen_text ...
-```
-
-### Beispiel
+| Methode | Pfad | Zweck |
+|---|---|---|
+| `GET` | `/health` | Status und Modell |
+| `POST` | `/api/v1/uebersetzen` | Text → Glossen |
+| `POST` | `/api/v1/transkribieren` | Audio (Feld `audio`) → Text |
+| `POST` | `/api/v1/sprache-uebersetzen` | Audio → Text → Glossen |
+| `POST` | `/api/v1/feedback` | Falsche Übersetzung melden |
+| `GET` | `/api/v1/feedback` | Rückmeldungen lesen, nur mit `ADMIN_TOKEN` |
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/uebersetzen \
   -H "Content-Type: application/json" \
-  -d '{"text": "Morgen gehe ich mit meiner Schwester ins Kino."}'
+  -d '{"text": "Morgen gehe ich ins Kino."}'
 ```
-
-Antwort:
 
 ```json
 {
-  "original": "Morgen gehe ich mit meiner Schwester ins Kino.",
-  "saetze": [
-    {
-      "original": "Morgen gehe ich mit meiner Schwester ins Kino.",
-      "glossen": [
-        {"glosse": "MORGEN", "typ": "gebaerde"},
-        {"glosse": "ICH", "typ": "index"},
-        {"glosse": "MEIN", "typ": "index"},
-        {"glosse": "SCHWESTER", "typ": "gebaerde"},
-        {"glosse": "KINO", "typ": "gebaerde"},
-        {"glosse": "GEHEN", "typ": "gebaerde"}
-      ],
-      "satztyp": "aussage",
-      "mimik": null
-    }
-  ],
-  "glossen_text": "MORGEN ICH MEIN SCHWESTER KINO GEHEN",
+  "original": "Morgen gehe ich ins Kino.",
+  "saetze": [{
+    "original": "Morgen gehe ich ins Kino.",
+    "glossen": [
+      {"glosse": "MORGEN", "typ": "gebaerde"},
+      {"glosse": "ICH", "typ": "index"},
+      {"glosse": "KINO", "typ": "gebaerde"},
+      {"glosse": "GEHEN", "typ": "gebaerde"}
+    ],
+    "satztyp": "aussage",
+    "mimik": null
+  }],
+  "glossen_text": "MORGEN ICH KINO GEHEN",
   "hinweise": [],
-  "modell": "gemini-3.5-flash"
+  "modell": "gemini-3.5-flash",
+  "aus_cache": false
 }
 ```
 
-Das Feld `typ` hilft dem nachfolgenden Team (Avatar/Videos):
-`fingeralphabet` → buchstabieren, `zahl` → Zahlgebärde, `index` → Zeigegebärde.
+`typ` ist `gebaerde`, `fingeralphabet` (buchstabieren), `zahl`, `index` (Pronomen) oder `klassifikator`. `sprache-uebersetzen` antwortet im selben Format plus `transkription`. Audio: webm, ogg, wav, mp3, m4a/aac, flac, höchstens `MAX_AUDIO_MB`.
 
-## Fehlercodes
-
-- `413` Text/Audiodatei zu lang · `415` Audioformat nicht unterstützt · `422` leerer/ungültiger Text, leere Audiodatei oder keine Sprache erkannt · `502` Fehler bei Gemini (auch: Kontingent erschöpft) · `500` API-Key fehlt
+Fehler: `401` Token falsch, `413` zu lang, `415` Audioformat, `422` leer oder keine Sprache erkannt, `429` Limit erreicht, `500` Schlüssel fehlt, `502` Gemini-Fehler oder Kontingent erschöpft.
 
 ## Tests
 
 ```bash
-pytest
+pytest          # ersetzt Gemini durch Attrappen, kein Schlüssel nötig
 ```
-Die Tests mocken Gemini und brauchen keinen API-Key.
 
 ## Struktur
 
 ```
-app/
-  config.py      Einstellungen aus .env
-  schemas.py     Request/Response-Modelle (Vertrag mit den anderen Gruppen)
-  translator.py  Gemini-Aufruf + DGS-Regeln im System-Prompt
-  speech.py      Speech-to-Text (Audio -> Text) über Gemini
-  main.py        FastAPI-Routen
-tests/test_api.py
-tests/test_speech.py
+app/   main.py (Routen), config.py, schemas.py, translator.py (Prompt), speech.py,
+       store.py (SQLite: Cache, Rückmeldungen), security.py (Token, Limits)
+tests/
 ```

@@ -13,18 +13,66 @@ import type {
  *  1. dgs-backend   POST /api/v1/uebersetzen     German text -> DGS glosses
  *  2. bild-server   POST /api/glossary-videos    glosses -> video clip per word
  *
- * Addresses come from EXPO_PUBLIC_DGS_API_URL and EXPO_PUBLIC_VIDEO_API_URL.
- * Without the first one the app runs in demo mode with local sample data.
+ * Addresses come from the settings ("Erweitert"), or else from EXPO_PUBLIC_DGS_API_URL and
+ * EXPO_PUBLIC_VIDEO_API_URL. Without a DGS address the app runs in demo mode with local sample data.
  */
-const DGS_URL = clean(process.env.EXPO_PUBLIC_DGS_API_URL);
-const VIDEO_URL = clean(process.env.EXPO_PUBLIC_VIDEO_API_URL);
-/**
- * Shared secret for both backends (APP_TOKEN there). It is part of the app bundle, so it only keeps
- * bots and casual visitors out. The backend limits requests per sender on top of that.
- */
-const APP_TOKEN = process.env.EXPO_PUBLIC_APP_TOKEN?.trim() || null;
+const ENV = {
+  dgsUrl: clean(process.env.EXPO_PUBLIC_DGS_API_URL),
+  videoUrl: clean(process.env.EXPO_PUBLIC_VIDEO_API_URL),
+  /**
+   * Shared secret for both backends (APP_TOKEN there). It is part of the app bundle, so it only keeps
+   * bots and casual visitors out. The backend limits requests per sender on top of that.
+   */
+  appToken: process.env.EXPO_PUBLIC_APP_TOKEN?.trim() || null,
+};
 
-export const apiConfig = { dgsUrl: DGS_URL, videoUrl: VIDEO_URL, hasToken: APP_TOKEN !== null } as const;
+type Active = { dgsUrl: string | null; videoUrl: string | null; appToken: string | null };
+let active: Active = { ...ENV };
+
+/** Addresses typed in the settings. An empty field falls back to the value from the build. */
+export type ServerOverrides = { dgsUrl?: string; videoUrl?: string; appToken?: string };
+
+export function configureServers(overrides: ServerOverrides): void {
+  active = {
+    dgsUrl: clean(overrides.dgsUrl) ?? ENV.dgsUrl,
+    videoUrl: clean(overrides.videoUrl) ?? ENV.videoUrl,
+    appToken: overrides.appToken?.trim() || ENV.appToken,
+  };
+}
+
+/** The addresses in use right now. Read through the getters, they change when the settings do. */
+export const apiConfig = {
+  get dgsUrl() {
+    return active.dgsUrl;
+  },
+  get videoUrl() {
+    return active.videoUrl;
+  },
+  get hasToken() {
+    return active.appToken !== null;
+  },
+  /** What the build was made with, shown as a hint in the settings. */
+  env: ENV,
+};
+
+/** Is a server reachable? Used by the connection test in the settings. */
+export async function checkServer(kind: 'dgs' | 'video'): Promise<'ok' | 'unreachable' | 'denied' | 'unset'> {
+  const base = kind === 'dgs' ? active.dgsUrl : active.videoUrl;
+  if (!base) return 'unset';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    // /health is open for the translation server, the video server answers on its root path.
+    const url = kind === 'dgs' ? `${base}/health` : `${base}/`;
+    const response = await fetch(url, { signal: controller.signal, headers: authHeaders(url) });
+    if (response.status === 401) return 'denied';
+    return response.ok ? 'ok' : 'unreachable';
+  } catch {
+    return 'unreachable';
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Server limit, see MAX_INPUT_CHARS in the backend. */
 export const MAX_INPUT_CHARS = 2000;
@@ -65,6 +113,8 @@ export async function translateText(
 ): Promise<TranslationResult> {
   const { signal, onStep } = options;
 
+  const DGS_URL = active.dgsUrl;
+  const VIDEO_URL = active.videoUrl;
   if (!DGS_URL) return demoTranslate(text, signal);
 
   onStep?.('dgs');
@@ -114,8 +164,9 @@ export async function translateText(
  * reliable for local files than building a FormData body for fetch.
  */
 export async function transcribeAudio(fileUri: string, signal?: AbortSignal): Promise<string> {
+  const DGS_URL = active.dgsUrl;
   if (!DGS_URL) {
-    throw new ApiError('Spracheingabe braucht den DGS-Server. Trage EXPO_PUBLIC_DGS_API_URL in .env.local ein.');
+    throw new ApiError('Spracheingabe braucht den Übersetzungs-Server. Trage seine Adresse in den Einstellungen unter „Erweitert“ ein.');
   }
   const url = `${DGS_URL}/api/v1/transkribieren`;
   if (__DEV__) console.log(`[api] upload ${fileUri} -> ${url}`);
@@ -171,6 +222,7 @@ export async function sendFeedback(
   input: { original: string; glossen: string; korrektur?: string; kommentar?: string },
   signal?: AbortSignal,
 ): Promise<void> {
+  const DGS_URL = active.dgsUrl;
   if (!DGS_URL) throw new ApiError('Rückmeldungen brauchen den Server.');
   await postJson(
     `${DGS_URL}/api/v1/feedback`,
@@ -333,7 +385,7 @@ function detailOf(body: string): string {
 }
 
 function messageFor(status: number, detail: string): string {
-  if (status === 401) return 'Diese App ist für den Server nicht freigeschaltet. Prüfe EXPO_PUBLIC_APP_TOKEN.';
+  if (status === 401) return 'Diese App ist für den Server nicht freigeschaltet. Prüfe das App-Token in den Einstellungen unter „Erweitert“.';
   if (status === 429) return detail || 'Zu viele Anfragen. Bitte kurz warten.';
   if (status === 415) return detail || 'Dieses Audioformat wird nicht unterstützt.';
   if (status === 413) return detail || `Der Text ist zu lang (höchstens ${MAX_INPUT_CHARS} Zeichen).`;
@@ -344,13 +396,16 @@ function messageFor(status: number, detail: string): string {
 
 /** The token is only sent to our own two backends, never to other hosts. */
 function authHeaders(url: string): Record<string, string> {
-  const ours = (DGS_URL && url.startsWith(DGS_URL)) || (VIDEO_URL && url.startsWith(VIDEO_URL));
-  return APP_TOKEN && ours ? { 'X-App-Token': APP_TOKEN } : {};
+  const { dgsUrl, videoUrl, appToken } = active;
+  const ours = (dgsUrl && url.startsWith(dgsUrl)) || (videoUrl && url.startsWith(videoUrl));
+  return appToken && ours ? { 'X-App-Token': appToken } : {};
 }
 
+/** Trims the address, drops a trailing slash and assumes http:// when no scheme was typed. */
 function clean(url: string | undefined): string | null {
   const trimmed = url?.trim().replace(/\/+$/, '');
-  return trimmed ? trimmed : null;
+  if (!trimmed) return null;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
 }
 
 /** Local stand-in so the UI can be built and tested without servers. */

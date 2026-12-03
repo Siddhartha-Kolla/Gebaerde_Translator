@@ -90,32 +90,46 @@ docs/media/               Bilder und Demo für dieses README
 
 ## Schnellstart
 
-**1. Backend** (Docker und ein Gemini-Key von <https://aistudio.google.com>)
+**1. Backend** (Docker)
 
 ```bash
 cd backend
-cp dgs-backend/.env.example dgs-backend/.env     # Key eintragen
+cp dgs-backend/.env.example dgs-backend/.env     # Windows: copy dgs-backend\.env.example dgs-backend\.env
+```
+
+Trage in `dgs-backend/.env` hinter `GEMINI_API_KEY=` deinen Schlüssel ein. Den bekommst du kostenlos auf <https://aistudio.google.com> unter „Get API key“. Er gehört nur ins Backend, die App braucht ihn nicht.
+
+```bash
 docker compose up --build
 ```
 
-Ohne Docker, die Einstellungen und die Fehlerbehebung stehen in [backend/README.md](backend/README.md).
+Prüfen: <http://localhost:8000/health>. Ohne Docker steht der Weg in [backend/README.md](backend/README.md).
 
-**2. App** (Node.js und Expo Go auf dem Handy)
+**2. App** (Node.js, Expo Go auf dem Handy)
 
 ```bash
 cd frontend/sign-frontend
 npm install
-cp .env.example .env.local        # IP-Adresse deines PCs eintragen
+cp .env.example .env.local
+```
+
+Trage in `.env.local` die Adresse deines PCs im WLAN ein (Windows: `ipconfig`, sonst `ifconfig`), nicht `localhost`, denn das wäre auf dem Handy das Handy selbst:
+
+```
+EXPO_PUBLIC_DGS_API_URL=http://192.168.178.20:8000
+EXPO_PUBLIC_VIDEO_API_URL=http://192.168.178.20:8001
+```
+
+```bash
 npx expo start -c
 ```
 
-Den QR-Code mit Expo Go scannen. PC und Handy müssen im selben WLAN sein. Ohne Server-Adresse läuft die App im Demo-Modus mit den eingegebenen Wörtern als Glossen.
+QR-Code mit Expo Go scannen, PC und Handy im selben WLAN. Die Adressen lassen sich später auch in der App ändern: Einstellungen → Erweitert → Server. Ohne Adressen läuft die App im Demo-Modus mit den eingegebenen Wörtern als Glossen.
 
 ## Weiterlesen
 
-- [backend/README.md](backend/README.md): Einrichtung, Einstellungen, Endpunkte, Schutz des Servers, Fehlerbehebung
-- [backend/dgs-backend/README.md](backend/dgs-backend/README.md): Übersetzungs-API im Detail
-- [frontend/sign-frontend/.env.example](frontend/sign-frontend/.env.example): Server-Adressen der App
+- [backend/README.md](backend/README.md): Einrichtung ohne Docker, Einstellungen, Endpunkte, Fehlerbehebung
+- [frontend/sign-frontend/README.md](frontend/sign-frontend/README.md): App, Befehle, APK bauen
 
 ## Danksagung
 

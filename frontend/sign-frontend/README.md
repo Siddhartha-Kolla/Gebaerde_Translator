@@ -1,56 +1,46 @@
-# Welcome to your Expo app 👋
+# SignBridge App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo-App (React Native, TypeScript) für Android und iOS. Deutsche Sätze tippen oder sprechen und als Deutsche Gebärdensprache in Videos ansehen. Überblick und Schnellstart stehen im [Haupt-README](../../README.md).
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Starten
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env.local      # Windows: copy .env.example .env.local
+npx expo start -c
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+In `.env.local` stehen die Adressen der beiden Server ([Backend](../../backend/README.md)). Nach jeder Änderung mit `-c` neu starten. Ohne Adressen läuft die App im Demo-Modus.
 
-### Other setup steps
+Die Adressen und das App-Token lassen sich auch in der App ändern: **Einstellungen → Erweitert → Server**. Dort gibt es auch „Verbindung testen“. Leere Felder nutzen die Werte aus `.env.local`.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Befehle
 
-## Learn more
+| Befehl | Zweck |
+|---|---|
+| `npx expo start -c` | Entwicklungsserver (Expo Go, Emulator) |
+| `npm run web` | im Browser, `http://localhost:8081` muss in `CORS_ORIGINS` des Backends stehen |
+| `npm run lint` | ESLint |
+| `npx tsc --noEmit` | Typen prüfen |
 
-To learn more about developing your project with Expo, look at the following resources:
+## Android-APK bauen
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Mit [EAS Build](https://docs.expo.dev/build/introduction/), ein kostenloses Expo-Konto reicht:
 
-## Join the community
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build:configure          # einmalig, legt eas.json an
+npx eas-cli@latest build --platform android --profile preview
+```
 
-Join our community of developers creating universal apps.
+Baust du ohne `EXPO_PUBLIC_*`-Adressen, steckt keine Server-Adresse in der APK. Die Nutzer tragen sie dann unter Einstellungen → Erweitert ein.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Struktur
+
+```
+src/app/          Bildschirme (Expo Router): Übersetzen, Lernen, Gespeichert, Einstellungen
+src/components/   translate/ (Player, Eingabe), learn/, settings/, ui/, brand/
+src/api/          Zugriff auf Übersetzungs- und Video-Server
+src/hooks/  lib/  store/   Player, Wiederholungsplan, Offline-Speicher, Zustand
+src/constants/    theme.ts: Farben, Schrift, Abstände
+```

@@ -2,9 +2,9 @@ import { Play } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { VideoView, type VideoPlayer } from 'expo-video';
 
-import { apiConfig } from '@/api/translate';
 import { AppText } from '@/components/ui/app-text';
 import { Radius, Space } from '@/constants/theme';
+import { useApiConfig } from '@/hooks/use-api-config';
 import { useTheme } from '@/hooks/use-theme';
 import type { SignItem } from '@/types/translation';
 
@@ -31,8 +31,9 @@ type Props = {
  */
 export function SignStage({ players, active, signs, index, playing, hasVideo, onToggle, mirror, hideLabel }: Props) {
   const { colors } = useTheme();
+  const { videoUrl } = useApiConfig();
   const sign = signs[index];
-  const reason = fallbackReason(sign);
+  const reason = fallbackReason(sign, videoUrl !== null);
 
   return (
     <View style={[styles.stage, { backgroundColor: colors.stage }]}>
@@ -108,10 +109,10 @@ export function SignStage({ players, active, signs, index, playing, hasVideo, on
 }
 
 /** Why no clip is shown. Nothing to explain while no video server is in use. */
-function fallbackReason(sign: SignItem): string | null {
+function fallbackReason(sign: SignItem, hasVideoServer: boolean): string | null {
   if (sign.type === 'fingeralphabet') return 'Wird buchstabiert';
   if (sign.video) return 'Das Video konnte nicht geladen werden';
-  return apiConfig.videoUrl ? 'Kein Video gefunden' : null;
+  return hasVideoServer ? 'Kein Video gefunden' : null;
 }
 
 const styles = StyleSheet.create({

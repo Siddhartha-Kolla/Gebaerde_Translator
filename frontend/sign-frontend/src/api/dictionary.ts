@@ -29,7 +29,7 @@ type SearchResponse = {
 
 function videoServer(): string {
   if (!apiConfig.videoUrl) {
-    throw new ApiError('Das braucht den Video-Server. Trage EXPO_PUBLIC_VIDEO_API_URL in .env.local ein.');
+    throw new ApiError('Das braucht den Video-Server. Trage seine Adresse in den Einstellungen unter „Erweitert“ ein.');
   }
   return apiConfig.videoUrl;
 }

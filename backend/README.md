@@ -62,7 +62,11 @@ uvicorn main:app --host 0.0.0.0 --port 8001
 
 `--host 0.0.0.0` ist nötig, damit ein Handy im selben WLAN den Server erreicht. Mit dem Standard `127.0.0.1` geht das nicht.
 
+**Wichtig ohne Docker:** Nur der Übersetzungs-Server liest die `.env`. Der Video-Server nimmt `APP_TOKEN`, `TRUST_PROXY_HEADERS` und `RATE_LIMIT_PER_MINUTE_VIDEO` aus der Shell. Wenn du einen Token benutzt, setze ihn dort ebenfalls (PowerShell: `$env:APP_TOKEN="dein-token"; uvicorn main:app --host 0.0.0.0 --port 8001`, bash: `APP_TOKEN=dein-token uvicorn main:app --host 0.0.0.0 --port 8001`). Mit Docker Compose passiert das automatisch.
+
 ## Einstellungen (`dgs-backend/.env`)
+
+Jede Einstellung ist in [`dgs-backend/.env.example`](dgs-backend/.env.example) erklärt. Die Tabelle fasst sie zusammen.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
@@ -75,7 +79,9 @@ uvicorn main:app --host 0.0.0.0 --port 8001
 | `ADMIN_TOKEN` | leer | Schaltet das Abrufen der Rückmeldungen frei (siehe unten). |
 | `RATE_LIMIT_PER_MINUTE` | `20` | Anfragen an Gemini pro Absender und Minute. `0` = unbegrenzt. |
 | `RATE_LIMIT_PER_DAY` | `400` | Dasselbe pro Tag. |
+| `RATE_LIMIT_PER_MINUTE_VIDEO` | `60` | Anfragen an den Video-Server pro Absender und Minute. `0` = unbegrenzt. |
 | `TRUST_PROXY_HEADERS` | `false` | Auf `true`, wenn der Dienst hinter einem Tunnel oder Proxy (z. B. Cloudflare) läuft. Sonst zählen alle Nutzer als ein Absender. |
+| `DATA_DIR` | `data` | Ordner für Cache und Rückmeldungen (SQLite). In Docker das Volume `dgs-data`. |
 | `CORS_ORIGINS` | `*` | Erlaubte Web-Adressen. Die App auf dem Handy braucht das nicht, nur ein Browser. Für `expo start --web` ergänze `http://localhost:8081`. |
 
 Nach einer Änderung der `.env` Dienst neu starten (`docker compose up -d --force-recreate dgs-backend`).

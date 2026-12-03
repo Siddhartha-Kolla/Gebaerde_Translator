@@ -3,7 +3,6 @@ import { Bookmark, GraduationCap, Settings, SquarePen } from 'lucide-react-nativ
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { apiConfig } from '@/api/translate';
 import { Wordmark } from '@/components/brand/wordmark';
 import { Composer } from '@/components/translate/composer';
 import { LoadingView } from '@/components/translate/loading-view';
@@ -16,12 +15,14 @@ import { VoiceNotice } from '@/components/translate/voice-notice';
 import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Layout, Space } from '@/constants/theme';
+import { useApiConfig } from '@/hooks/use-api-config';
 import { useTheme } from '@/hooks/use-theme';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { useTranslation } from '@/store/translation';
 
 export default function TranslateScreen() {
   const { colors } = useTheme();
+  const { videoUrl } = useApiConfig();
   const router = useRouter();
   const { state, translate, reset } = useTranslation();
   const [text, setText] = useState('');
@@ -74,7 +75,7 @@ export default function TranslateScreen() {
             {state.status === 'loading' && (
               <View style={styles.stack}>
                 <UserBubble text={state.text} />
-                <LoadingView text={state.text} step={state.step} withVideos={apiConfig.videoUrl !== null} />
+                <LoadingView text={state.text} step={state.step} withVideos={videoUrl !== null} />
               </View>
             )}
             {state.status === 'error' && (

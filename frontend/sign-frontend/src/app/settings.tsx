@@ -4,9 +4,9 @@ import { ChevronLeft } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { apiConfig } from '@/api/translate';
 import { LogoMark } from '@/components/brand/logo-mark';
 import { AppText } from '@/components/ui/app-text';
+import { ServerSettings } from '@/components/settings/server-settings';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
@@ -122,6 +122,10 @@ export default function SettingsScreen() {
           </Row>
         </Group>
 
+        <Group title="Erweitert">
+          <ServerSettings />
+        </Group>
+
         <Group title="Über die App">
           <View style={styles.about}>
             <LogoMark width={56} />
@@ -135,12 +139,6 @@ export default function SettingsScreen() {
             <AppText variant="caption" tone="muted">
               Version {Constants.expoConfig?.version ?? '1.0.0'}
             </AppText>
-            {__DEV__ && (
-              <AppText variant="glossSmall" tone="muted">
-                DGS: {apiConfig.dgsUrl ?? 'nicht gesetzt (Demo-Modus)'}
-                {'\n'}Video: {apiConfig.videoUrl ?? 'nicht gesetzt'}
-              </AppText>
-            )}
           </View>
         </Group>
       </ScrollView>

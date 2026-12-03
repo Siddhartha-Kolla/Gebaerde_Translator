@@ -2,12 +2,12 @@ import { FlipHorizontal2, Pause, Play, Repeat, Repeat1, RotateCcw } from 'lucide
 import { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 
-import { apiConfig } from '@/api/translate';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ToggleChip } from '@/components/ui/toggle-chip';
 import { Control, Space, Type } from '@/constants/theme';
+import { useApiConfig } from '@/hooks/use-api-config';
 import { useSignPlayer } from '@/hooks/use-sign-player';
 import { useTheme } from '@/hooks/use-theme';
 import { useSettings, type Speed } from '@/store/settings';
@@ -28,6 +28,7 @@ const SPEEDS = [
 /** A finished translation with player. Give it a `key` per result. */
 export function ResultView({ result }: { result: TranslationResult }) {
   const { colors } = useTheme();
+  const { dgsUrl } = useApiConfig();
   const { settings, set } = useSettings();
   const [speed, setSpeed] = useState<Speed>(settings.speed);
   const [loop, setLoop] = useState(settings.loop);
@@ -137,7 +138,7 @@ export function ResultView({ result }: { result: TranslationResult }) {
         </AppText>
       )}
 
-      {apiConfig.dgsUrl !== null && <FeedbackForm result={result} />}
+      {dgsUrl !== null && <FeedbackForm result={result} />}
 
       {notes.map((note) => (
         <AppText key={note} variant="small" tone="muted">
